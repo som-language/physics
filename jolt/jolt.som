@@ -882,6 +882,16 @@ impl physics::World for World {
         none
     }
 
+    fn set_grip(&mut self, id: physics::RagdollId, factor: f32) {
+        let ragdoll = .ragdolls.get(id.index) else return
+        return if !ragdoll.alive
+        let bodies = jph_physics_system_get_body_interface(.system)
+        for k in 0..ragdoll.bones.len {
+            let body = jph_ragdoll_get_body_id(ragdoll.handle, k as i32)
+            jph_body_interface_set_friction(bodies, body, FRICTION * factor)
+        }
+    }
+
     fn wake(&mut self, id: physics::RagdollId) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
