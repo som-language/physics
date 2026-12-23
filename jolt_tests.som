@@ -375,8 +375,8 @@ fn bone_hanging_against(desc: &RagdollDesc, axis: Vec3, tilt: f32) -> Vec3 {
     }
     let mut now = pose
     World::read_pose(&world, id, now.as_slice_mut())
-    let a = now.get(0) else return vec3(0.0, 0.0, 0.0)
-    let b = now.get(1) else return vec3(0.0, 0.0, 0.0)
+    let a = &now[0]
+    let b = &now[1]
     (a.rotation.inverse * b.rotation).rotate(vec3(0.0, -1.0, 0.0))
 }
 
@@ -439,7 +439,7 @@ fn a_body_with_a_hull_rests_on_the_hull_and_not_on_the_capsule_it_would_have_had
     for _ in 0..240 { world.step(1.0 / 60.0) }
     let mut read = pose
     World::read_pose(&world, id, read.as_slice_mut())
-    let slab = read.get(0) else return
+    let slab = &read[0]
     assert(
         slab.position.y > 0.03 && slab.position.y < 0.12
         "it lies on the hull, 0.05 up and not 0.5: {slab.position.y}"
@@ -499,7 +499,7 @@ fn a_body_in_the_air_touches_nothing_until_it_is_within_the_margin() {
     assert(contacts.len == 0, "out of reach: {contacts.len}")
     World::ragdoll_contacts(&world, id, 0.2, &mut contacts)
     assert(contacts.len > 0, "within a margin that reaches")
-    let gap = contacts.get(0) else @fail "no contact"
+    let gap = &contacts[0]
     assert((gap.depth + 0.16).abs() < 0.02, "a gap is a depth below 0: {gap.depth}")
 }
 
@@ -530,12 +530,12 @@ fn a_falling_ragdolls_bodies_move_down_as_fast_as_gravity_has_made_them_and_thei
     let mut pose = leg_pose(0.0)
     World::read_pose(&world, id, pose.as_slice_mut())
     for b in 0..3 {
-        let m = motion.get(b) else @fail "no motion"
+        let m = &motion[b]
         assert((m.velocity.y + 4.905).abs() < 0.1, "half a second of gravity: {m.velocity.y}")
         assert(m.spin.length < 0.1, "not turning: {m.spin.length}")
     }
     // The thigh's middle is its capsule's, a quarter metre below its joint.
-    let thigh = motion.get(1) else @fail "no thigh"
+    let thigh = &motion[1]
     let joint = pose.get(1) else @fail "no thigh"
     assert(jolt_near(joint.position.y - thigh.centre.y, 0.25), "{joint.position.y} {thigh.centre.y}")
 }

@@ -469,7 +469,7 @@ impl World for JoltWorld {
             normal: vec(vec3(0.0, 1.0, 0.0))
             body: 0
         }
-        return none if !jolt_ext_cast_ray_closest(self.system, &origin, &reach, &mut hit)
+        return none if !jolt_ext_cast_ray_closest(.system, &origin, &reach, &mut hit)
         RayHit {
             distance: hit.fraction * ray.length
             point: vec3_of(&hit.point)
@@ -487,7 +487,7 @@ impl World for JoltWorld {
             normal: vec(vec3(0.0, 1.0, 0.0))
             body: 0
         }
-        return none if !jolt_ext_cast_ray_closest_no_ragdolls(self.system, &origin, &reach, &mut hit)
+        return none if !jolt_ext_cast_ray_closest_no_ragdolls(.system, &origin, &reach, &mut hit)
         RayHit {
             distance: hit.fraction * ray.length
             point: vec3_of(&hit.point)
@@ -865,7 +865,7 @@ impl World for JoltWorld {
 
     fn ragdoll_bone(&self, body: BodyId) -> (RagdollId, usize)? {
         for r in 0..self.ragdolls.len {
-            let ragdoll = .ragdolls.get(r) else continue
+            let ragdoll = &.ragdolls[r]
             continue if !ragdoll.alive
             for k in 0..ragdoll.bones.len {
                 let bone = &ragdoll.bones[k]
@@ -901,7 +901,7 @@ impl World for JoltWorld {
         settings.allow_sleeping = gravity.length > 0.001
         jph_physics_system_set_physics_settings(.system, &mut settings)
         for r in 0..self.ragdolls.len {
-            let ragdoll = .ragdolls.get(r) else continue
+            let ragdoll = &.ragdolls[r]
             if ragdoll.alive { jph_ragdoll_activate(ragdoll.handle, true) }
         }
     }
@@ -1026,7 +1026,7 @@ impl World for JoltWorld {
             let body = jph_ragdoll_get_body_id(ragdoll.handle, k as i32)
             let count = jolt_ext_body_contacts(.system, body, margin, &mut found[0], CONTACTS_A_BODY)
             for c in 0..(count as usize).min(CONTACTS_A_BODY) {
-                let contact = found.get(c) else break
+                let contact = found[c]
                 into.push(
                     Contact {
                         bone: b
@@ -1149,12 +1149,10 @@ impl World for JoltWorld {
 }
 
 /// What a character that isn't there is: nowhere, still, in the air.
-fn nowhere() -> CharacterState {
-    CharacterState {
-        position: vec3(0.0, 0.0, 0.0)
-        velocity: vec3(0.0, 0.0, 0.0)
-        ground: Air
-        ground_normal: vec3(0.0, 0.0, 0.0)
-        ground_velocity: vec3(0.0, 0.0, 0.0)
-    }
+fn nowhere() -> CharacterState = CharacterState {
+    position: vec3(0.0, 0.0, 0.0)
+    velocity: vec3(0.0, 0.0, 0.0)
+    ground: Air
+    ground_normal: vec3(0.0, 0.0, 0.0)
+    ground_velocity: vec3(0.0, 0.0, 0.0)
 }
