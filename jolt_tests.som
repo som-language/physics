@@ -1,48 +1,48 @@
-// `som test packages/jolt` runs these, against the library its `@package.som` has som compile.
+// What `JoltWorld` does, against the library `@package.som` has som compile.
 
 /// Whether `a` and `b` are within 5 cm: Jolt rests a body a little way into what it lies on, its penetration slop.
-fn near(a: f32, b: f32) -> bool = (a - b).abs() < 0.05
+fn jolt_near(a: f32, b: f32) -> bool = (a - b).abs() < 0.05
 
 /// A world with a floor whose top is at y = 0, on the caller's thread alone so that a step is the same each time.
-fn floor_world() -> World {
-    let mut world = World::with_threads(0)
+fn floor_world() -> JoltWorld {
+    let mut world = JoltWorld::with_threads(0)
     world.add_static(Cuboid(vec3(50.0, 0.5, 50.0)), Transform::at(vec3(0.0, -0.5, 0.0)))
     world
 }
 
 @test
 fn a_world_steps_with_nothing_in_it() {
-    let mut world = World::with_threads(0)
+    let mut world = JoltWorld::with_threads(0)
     for _ in 0..10 { world.step(1.0 / 60.0) }
 }
 
 @test
-fn a_ray_finds_the_floor() {
+fn on_jolt_a_ray_finds_the_floor() {
     let world = floor_world()
-    let hit = world.ray(physics::Ray::new(vec3(1.0, 3.0, 2.0), vec3(0.0, -1.0, 0.0), 10.0)) else {
+    let hit = world.ray(Ray::new(vec3(1.0, 3.0, 2.0), vec3(0.0, -1.0, 0.0), 10.0)) else {
         assert(false, "the ray should have met the floor")
         return
     }
-    assert(near(hit.distance, 3.0), "distance {hit.distance}")
-    assert(near(hit.point.y, 0.0), "point {hit.point.y}")
-    assert(near(hit.normal.y, 1.0), "the floor faces up: {hit.normal.y}")
+    assert(jolt_near(hit.distance, 3.0), "distance {hit.distance}")
+    assert(jolt_near(hit.point.y, 0.0), "point {hit.point.y}")
+    assert(jolt_near(hit.normal.y, 1.0), "the floor faces up: {hit.normal.y}")
 }
 
 @test
 fn a_ray_that_stops_short_or_looks_away_meets_nothing() {
     let world = floor_world()
-    assert(world.ray(physics::Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), 2.0)) == none, "too short")
-    assert(world.ray(physics::Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, 1.0, 0.0), 10.0)) == none, "away")
+    assert(world.ray(Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), 2.0)) == none, "too short")
+    assert(world.ray(Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, 1.0, 0.0), 10.0)) == none, "away")
 }
 
 @test
-fn a_ray_counts_its_length_in_lengths_of_its_direction() {
+fn on_jolt_a_ray_counts_its_length_in_lengths_of_its_direction() {
     let world = floor_world()
-    let hit = world.ray(physics::Ray::new(vec3(0.0, 4.0, 0.0), vec3(0.0, -2.0, 0.0), 2.0)) else {
+    let hit = world.ray(Ray::new(vec3(0.0, 4.0, 0.0), vec3(0.0, -2.0, 0.0), 2.0)) else {
         assert(false, "two lengths of 2 reach 4 down")
         return
     }
-    assert(near(hit.distance, 2.0), "distance {hit.distance}")
+    assert(jolt_near(hit.distance, 2.0), "distance {hit.distance}")
 }
 
 @test
@@ -52,13 +52,13 @@ fn a_sphere_swept_down_lands_on_the_floor() {
         assert(false, "it should land")
         return
     }
-    assert(near(hit.fraction * 10.0, 2.5), "fell {hit.fraction * 10.0}")
-    assert(near(hit.normal.y, 1.0), "normal {hit.normal.y}")
-    assert(near(hit.point.y, 0.0), "point {hit.point.y}")
+    assert(jolt_near(hit.fraction * 10.0, 2.5), "fell {hit.fraction * 10.0}")
+    assert(jolt_near(hit.normal.y, 1.0), "normal {hit.normal.y}")
+    assert(jolt_near(hit.point.y, 0.0), "point {hit.point.y}")
 }
 
 @test
-fn a_sweep_that_stops_short_meets_nothing() {
+fn on_jolt_a_sweep_that_stops_short_meets_nothing() {
     let world = floor_world()
     let hit = world.sweep(Sphere(0.5), Transform::at(vec3(0.0, 3.0, 0.0)), vec3(0.0, -1.0, 0.0))
     assert(hit == none, "1 down from 2.5 up isn't enough")
@@ -70,27 +70,27 @@ fn a_box_dropped_on_the_floor_comes_to_rest_on_it() {
     let id = world.add_dynamic(Cuboid(vec3(0.5, 0.5, 0.5)), Transform::at(vec3(0.0, 3.0, 0.0)))
     for _ in 0..180 { world.step(1.0 / 60.0) }
     let at = world.transform_of(id)
-    assert(near(at.position.y, 0.5), "rests at {at.position.y}")
+    assert(jolt_near(at.position.y, 0.5), "rests at {at.position.y}")
     assert(world.velocity_of(id).length < 0.05, "still moving")
 }
 
 @test
 fn ten_boxes_stacked_stay_stacked() {
     let mut world = floor_world()
-    let mut ids: List<physics::BodyId> = List::empty()
+    let mut ids: List<BodyId> = List::empty()
     for i in 0..10 {
         ids.push(world.add_dynamic(Cuboid(vec3(0.5, 0.5, 0.5)), Transform::at(vec3(0.0, 0.5 + 1.0 * i as f32, 0.0))))
     }
     for _ in 0..300 { world.step(1.0 / 60.0) }
     let top = ids.get(9) else return
     let at = world.transform_of(*top)
-    assert(near(at.position.y, 9.5), "the top box is at {at.position.y}")
+    assert(jolt_near(at.position.y, 9.5), "the top box is at {at.position.y}")
     assert(at.position.x.abs() < 0.05 && at.position.z.abs() < 0.05, "it slid: {at.position.x}, {at.position.z}")
 }
 
 @test
 fn a_mesh_is_a_level() {
-    let mut world = World::with_threads(0)
+    let mut world = JoltWorld::with_threads(0)
     // A square of two triangles at y = 0, 20 metres across.
     let mut vertices: List<Vec3> = List::empty()
     vertices.push(vec3(-10.0, 0.0, -10.0))
@@ -99,57 +99,60 @@ fn a_mesh_is_a_level() {
     vertices.push(vec3(-10.0, 0.0, 10.0))
     let mut indices: List<u32> = List::empty()
     for i in [0, 2, 1, 0, 3, 2] { indices.push(i) }
-    let made = world.add_static_mesh(vertices.as_slice(), indices.as_slice())
-    assert(made != none, "the mesh should have been made")
-    let hit = world.ray(physics::Ray::new(vec3(1.0, 2.0, 1.0), vec3(0.0, -1.0, 0.0), 10.0)) else {
+    let jolt_made = world.add_static_mesh(vertices.as_slice(), indices.as_slice())
+    assert(jolt_made != none, "the mesh should have been jolt_made")
+    let hit = world.ray(Ray::new(vec3(1.0, 2.0, 1.0), vec3(0.0, -1.0, 0.0), 10.0)) else {
         assert(false, "the ray should have met the mesh")
         return
     }
-    assert(near(hit.distance, 2.0) && near(hit.normal.y.abs(), 1.0), "distance {hit.distance}, normal {hit.normal.y}")
+    assert(
+        jolt_near(hit.distance, 2.0) && jolt_near(hit.normal.y.abs(), 1.0)
+        "distance {hit.distance}, normal {hit.normal.y}"
+    )
 }
 
 @test
 fn an_empty_mesh_isnt_made() {
-    let mut world = World::with_threads(0)
+    let mut world = JoltWorld::with_threads(0)
     let vertices: List<Vec3> = List::empty()
     let indices: List<u32> = List::empty()
     assert(world.add_static_mesh(vertices.as_slice(), indices.as_slice()) == none, "nothing to make")
 }
 
 /// A pelvis, a thigh hung from it by a swing and twist, and a shin on a hinge: a leg, standing, `height` up.
-fn leg() -> physics::RagdollDesc {
-    let mut bones: List<physics::BoneDesc> = List::empty()
+fn leg() -> RagdollDesc {
+    let mut bones: List<BoneDesc> = List::empty()
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "pelvis"
             parent: none
-            shape: physics::Shape::Capsule { radius: 0.1, half_height: 0.1 }
+            shape: Shape::Capsule { radius: 0.1, half_height: 0.1 }
             offset: Transform::identity()
             mass: 10.0
             joint: Fixed
         }
     )
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "thigh"
             parent: 0
-            shape: physics::Shape::Capsule { radius: 0.08, half_height: 0.15 }
+            shape: Shape::Capsule { radius: 0.08, half_height: 0.15 }
             offset: Transform::at(vec3(0.0, -0.25, 0.0))
             mass: 6.0
-            joint: physics::Joint::SwingTwist { swing: 1.0, twist_min: -0.5, twist_max: 0.5 }
+            joint: Joint::SwingTwist { swing: 1.0, twist_min: -0.5, twist_max: 0.5 }
         }
     )
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "shin"
             parent: 1
-            shape: physics::Shape::Capsule { radius: 0.06, half_height: 0.15 }
+            shape: Shape::Capsule { radius: 0.06, half_height: 0.15 }
             offset: Transform::at(vec3(0.0, -0.25, 0.0))
             mass: 4.0
-            joint: physics::Joint::Hinge { axis: vec3(1.0, 0.0, 0.0), min: -2.0, max: 0.0 }
+            joint: Joint::Hinge { axis: vec3(1.0, 0.0, 0.0), min: -2.0, max: 0.0 }
         }
     )
-    physics::RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
+    RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
 }
 
 fn leg_pose(height: f32) -> List<Transform> {
@@ -160,28 +163,28 @@ fn leg_pose(height: f32) -> List<Transform> {
     pose
 }
 
-/// The leg `desc` made in `pose`, none if they have different numbers of bones.
-fn made<W: physics::World>(world: &mut W, desc: &physics::RagdollDesc, pose: &[Transform]) -> physics::RagdollId? {
+/// The leg `desc` jolt_made in `pose`, none if they have different numbers of bones.
+fn jolt_made<W: World>(world: &mut W, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId? {
     return none if pose.len != desc.bones.len
     world.add_ragdoll(desc, pose)
 }
 
-fn made_leg(world: &mut World, height: f32) -> physics::RagdollId? {
+fn made_leg(world: &mut JoltWorld, height: f32) -> RagdollId? {
     let desc = leg()
     let pose = leg_pose(height)
-    made(world, &desc, pose.as_slice())
+    jolt_made(world, &desc, pose.as_slice())
 }
 
 @test
-fn a_ragdoll_reads_back_the_pose_it_was_made_in() {
+fn on_jolt_a_ragdoll_reads_back_the_pose_it_was_made_in() {
     let mut world = floor_world()
     let id = made_leg(&mut world, 2.0) else return
     let mut read = leg_pose(0.0)
-    physics::World::read_pose(&world, id, read.as_slice_mut())
+    World::read_pose(&world, id, read.as_slice_mut())
     let pelvis = read.get(0) else return
     let shin = read.get(2) else return
-    assert(near(pelvis.position.y, 2.0), "pelvis {pelvis.position.y}")
-    assert(near(shin.position.y, 1.5), "shin {shin.position.y}")
+    assert(jolt_near(pelvis.position.y, 2.0), "pelvis {pelvis.position.y}")
+    assert(jolt_near(shin.position.y, 1.5), "shin {shin.position.y}")
 }
 
 @test
@@ -190,14 +193,14 @@ fn a_limp_ragdoll_drops_onto_the_floor() {
     let id = made_leg(&mut world, 2.0) else return
     for _ in 0..240 { world.step(1.0 / 60.0) }
     let mut read = leg_pose(0.0)
-    physics::World::read_pose(&world, id, read.as_slice_mut())
+    World::read_pose(&world, id, read.as_slice_mut())
     let pelvis = read.get(0) else return
     assert(pelvis.position.y < 1.2, "the pelvis is at {pelvis.position.y}")
     assert(pelvis.position.y > 0.2, "and above the floor: {pelvis.position.y}")
 }
 
 /// How far the shin is turned from the thigh, in radians, the way a ragdoll `id` has them.
-fn knee_angle<W: physics::World>(world: &W, id: physics::RagdollId) -> f32 {
+fn knee_angle<W: World>(world: &W, id: RagdollId) -> f32 {
     let mut read = leg_pose(0.0)
     world.read_pose(id, read.as_slice_mut())
     let thigh = read.get(1) else return 0.0
@@ -207,7 +210,7 @@ fn knee_angle<W: physics::World>(world: &W, id: physics::RagdollId) -> f32 {
 }
 
 /// The leg driven to `pose` (each bone in the world, each hung from the one before) at `strength`, for each of its bones, if there's one for each.
-fn driven<W: physics::World>(world: &mut W, id: physics::RagdollId, pose: &[Transform], strength: f32) {
+fn driven<W: World>(world: &mut W, id: RagdollId, pose: &[Transform], strength: f32) {
     let mut turns: List<Quat> = List::empty()
     let mut each: List<f32> = List::empty()
     for b in 0..pose.len {
@@ -259,11 +262,11 @@ fn a_driven_knee_at_strength_0_isnt_pulled() {
 
 @test
 fn a_world_on_worker_threads_steps_too() {
-    let mut world = World::new()
+    let mut world = JoltWorld::new()
     world.add_static(Cuboid(vec3(50.0, 0.5, 50.0)), Transform::at(vec3(0.0, -0.5, 0.0)))
     let id = world.add_dynamic(Sphere(0.5), Transform::at(vec3(0.0, 2.0, 0.0)))
     for _ in 0..120 { world.step(1.0 / 60.0) }
-    assert(near(world.transform_of(id).position.y, 0.5), "rests at {world.transform_of(id).position.y}")
+    assert(jolt_near(world.transform_of(id).position.y, 0.5), "rests at {world.transform_of(id).position.y}")
 }
 
 @test
@@ -272,7 +275,7 @@ fn nothing_falls_in_zero_gravity() {
     world.set_gravity(vec3(0.0, 0.0, 0.0))
     let id = world.add_dynamic(Sphere(0.5), Transform::at(vec3(0.0, 5.0, 0.0)))
     for _ in 0..60 { world.step(1.0 / 60.0) }
-    assert(near(world.transform_of(id).position.y, 5.0), "it stayed: {world.transform_of(id).position.y}")
+    assert(jolt_near(world.transform_of(id).position.y, 5.0), "it stayed: {world.transform_of(id).position.y}")
 }
 
 @test
@@ -282,7 +285,7 @@ fn a_ragdoll_that_has_settled_and_gone_to_sleep_is_woken_to_float_in_zero_gravit
     // Left to fall onto the floor and settle until Jolt puts it to sleep.
     for _ in 0..600 { world.step(1.0 / 60.0) }
     let mut before = leg_pose(0.0)
-    physics::World::read_pose(&world, id, before.as_slice_mut())
+    World::read_pose(&world, id, before.as_slice_mut())
     let on_floor = before.get(0) else return
     let rest = on_floor.position.y
     world.set_gravity(vec3(0.0, 0.0, 0.0))
@@ -291,7 +294,7 @@ fn a_ragdoll_that_has_settled_and_gone_to_sleep_is_woken_to_float_in_zero_gravit
     driven(&mut world, id, leg_pose(1.0).as_slice(), 0.5)
     for _ in 0..120 { world.step(1.0 / 60.0) }
     let mut after = leg_pose(0.0)
-    physics::World::read_pose(&world, id, after.as_slice_mut())
+    World::read_pose(&world, id, after.as_slice_mut())
     let pelvis = after.get(0) else return
     assert(pelvis.position.y > rest - 0.001, "it didn't fall further: {rest} then {pelvis.position.y}")
 }
@@ -301,14 +304,14 @@ fn a_ragdolls_bones_and_their_bodies_are_each_others() {
     let mut world = floor_world()
     let id = made_leg(&mut world, 2.0) else return
     for bone in 0..3 {
-        let body = physics::World::ragdoll_body(&world, id, bone)
-        let found = physics::World::ragdoll_bone(&world, body) else @fail "body of bone {bone} isn't a bone"
+        let body = World::ragdoll_body(&world, id, bone)
+        let found = World::ragdoll_bone(&world, body) else @fail "body of bone {bone} isn't a bone"
         assert(found[0].index == id.index && found[1] == bone, "bone {bone} came back as {found[1]}")
     }
     // The floor isn't a bone of anything.
-    let hit = physics::World::ray(&world, physics::Ray::new(vec3(10.0, 5.0, 0.0), vec3(0.0, -1.0, 0.0), 20.0))
+    let hit = World::ray(&world, Ray::new(vec3(10.0, 5.0, 0.0), vec3(0.0, -1.0, 0.0), 20.0))
         else @fail "no floor under it"
-    assert(physics::World::ragdoll_bone(&world, hit.body) == none, "the floor")
+    assert(World::ragdoll_bone(&world, hit.body) == none, "the floor")
 }
 
 @test
@@ -316,33 +319,33 @@ fn a_push_sets_a_body_moving_the_way_it_was_pushed() {
     let mut world = floor_world()
     world.set_gravity(vec3(0.0, 0.0, 0.0))
     let id = world.add_dynamic(Sphere(0.5), Transform::at(vec3(0.0, 3.0, 0.0)))
-    physics::World::push(&mut world, id, vec3(2000.0, 0.0, 0.0), vec3(0.0, 3.0, 0.0))
+    World::push(&mut world, id, vec3(2000.0, 0.0, 0.0), vec3(0.0, 3.0, 0.0))
     world.step(1.0 / 60.0)
     let v = world.velocity_of(id)
     assert(v.x > 1.0 && v.y.abs() < 0.01, "it moves along x: {v.x} {v.y}")
 }
 
 /// A pelvis and a thigh hung from it by a ball joint with the ranges `flex_min` to `flex_max` about x (the bone points down, so a turn about x swings it back or forward), `side_min` to `side_max` across that, none in twist.
-fn ball_leg(flex_min: f32, flex_max: f32, side_min: f32, side_max: f32) -> physics::RagdollDesc {
-    let mut bones: List<physics::BoneDesc> = List::empty()
+fn ball_leg(flex_min: f32, flex_max: f32, side_min: f32, side_max: f32) -> RagdollDesc {
+    let mut bones: List<BoneDesc> = List::empty()
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "pelvis"
             parent: none
-            shape: physics::Shape::Capsule { radius: 0.05, half_height: 0.01 }
+            shape: Shape::Capsule { radius: 0.05, half_height: 0.01 }
             offset: Transform::identity()
             mass: 2000.0
             joint: Fixed
         }
     )
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "thigh"
             parent: 0
-            shape: physics::Shape::Capsule { radius: 0.08, half_height: 0.15 }
+            shape: Shape::Capsule { radius: 0.08, half_height: 0.15 }
             offset: Transform::at(vec3(0.0, -0.25, 0.0))
             mass: 6.0
-            joint: physics::Joint::Ball {
+            joint: Joint::Ball {
                 bone: vec3(0.0, -1.0, 0.0)
                 flex_axis: vec3(1.0, 0.0, 0.0)
                 flex_min
@@ -354,24 +357,24 @@ fn ball_leg(flex_min: f32, flex_max: f32, side_min: f32, side_max: f32) -> physi
             }
         }
     )
-    physics::RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
+    RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
 }
 
-/// Where the thigh's bone points, in the pelvis's own frame, after it hung for 3 seconds with the whole leg made turned `tilt` radians about `axis` (so that gravity pulls the bone against one side of its range) and the pelvis held still.
-fn bone_hanging_against(desc: &physics::RagdollDesc, axis: Vec3, tilt: f32) -> Vec3 {
-    let mut world = World::with_threads(0)
+/// Where the thigh's bone points, in the pelvis's own frame, after it hung for 3 seconds with the whole leg jolt_made turned `tilt` radians about `axis` (so that gravity pulls the bone against one side of its range) and the pelvis held still.
+fn bone_hanging_against(desc: &RagdollDesc, axis: Vec3, tilt: f32) -> Vec3 {
+    let mut world = JoltWorld::with_threads(0)
     let turn = Quat::from_axis_angle(axis, tilt)
     let mut pose: List<Transform> = List::empty()
     pose.push(Transform::new(vec3(0.0, 2.0, 0.0), turn))
     pose.push(Transform::new(vec3(0.0, 2.0, 0.0) + turn.rotate(vec3(0.0, -0.1, 0.0)), turn))
-    let id = made(&mut world, desc, pose.as_slice()) else return vec3(0.0, 0.0, 0.0)
-    let pelvis = physics::World::ragdoll_body(&world, id, 0)
+    let id = jolt_made(&mut world, desc, pose.as_slice()) else return vec3(0.0, 0.0, 0.0)
+    let pelvis = World::ragdoll_body(&world, id, 0)
     for _ in 0..180 {
-        physics::World::carry(&mut world, pelvis, vec3(0.0, 0.0, 0.0))
+        World::carry(&mut world, pelvis, vec3(0.0, 0.0, 0.0))
         world.step(1.0 / 60.0)
     }
     let mut now = pose
-    physics::World::read_pose(&world, id, now.as_slice_mut())
+    World::read_pose(&world, id, now.as_slice_mut())
     let a = now.get(0) else return vec3(0.0, 0.0, 0.0)
     let b = now.get(1) else return vec3(0.0, 0.0, 0.0)
     (a.rotation.inverse * b.rotation).rotate(vec3(0.0, -1.0, 0.0))
@@ -389,7 +392,7 @@ fn a_ball_joint_stops_a_swing_where_its_range_does_and_not_the_same_either_way()
         "hung against flexion, the bone went to 1.2 (z of -0.93): {to_flexed.z}"
     )
     assert(to_extended.z > 0.2 && to_extended.z < 0.4, "hung against extension, to 0.3 (z of 0.30): {to_extended.z}")
-    // Across: made turned about z.
+    // Across: jolt_made turned about z.
     let out = bone_hanging_against(&desc, vec3(0.0, 0.0, 1.0), 1.5707964)
     let back = bone_hanging_against(&desc, vec3(0.0, 0.0, 1.0), -1.5707964)
     assert(out.x.abs() > 0.3 && out.x.abs() < 0.46, "across by 0.4 (x of 0.39): {out.x}")
@@ -409,13 +412,13 @@ fn a_ball_joint_whose_side_range_is_not_the_same_either_way_stops_at_each_end() 
 @test
 fn a_body_with_a_hull_rests_on_the_hull_and_not_on_the_capsule_it_would_have_had() {
     let mut world = floor_world()
-    let mut bones: List<physics::BoneDesc> = List::empty()
+    let mut bones: List<BoneDesc> = List::empty()
     // A capsule 0.5 round, which would rest 0.5 up; a hull that is a flat box 0.1 deep, which rests 0.05 up.
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "slab"
             parent: none
-            shape: physics::Shape::Capsule { radius: 0.5, half_height: 0.1 }
+            shape: Shape::Capsule { radius: 0.5, half_height: 0.1 }
             offset: Transform::identity()
             mass: 10.0
             joint: Fixed
@@ -429,13 +432,13 @@ fn a_body_with_a_hull_rests_on_the_hull_and_not_on_the_capsule_it_would_have_had
     }
     let mut hulls: List<List<Vec3>> = List::empty()
     hulls.push(corners)
-    let desc = physics::RagdollDesc { bones, hulls, carried: List::empty(), secondary: List::empty() }
+    let desc = RagdollDesc { bones, hulls, carried: List::empty(), secondary: List::empty() }
     let mut pose: List<Transform> = List::empty()
     pose.push(Transform::at(vec3(0.0, 1.0, 0.0)))
-    let id = made(&mut world, &desc, pose.as_slice()) else return
+    let id = jolt_made(&mut world, &desc, pose.as_slice()) else return
     for _ in 0..240 { world.step(1.0 / 60.0) }
     let mut read = pose
-    physics::World::read_pose(&world, id, read.as_slice_mut())
+    World::read_pose(&world, id, read.as_slice_mut())
     let slab = read.get(0) else return
     assert(
         slab.position.y > 0.03 && slab.position.y < 0.12
@@ -444,10 +447,10 @@ fn a_body_with_a_hull_rests_on_the_hull_and_not_on_the_capsule_it_would_have_had
 }
 
 /// A ragdoll of one body, a box 0.2 wide and 0.3 long, its middle `height` up: a foot on its own.
-fn foot(world: &mut World, height: f32) -> physics::RagdollId {
-    let mut bones: List<physics::BoneDesc> = List::empty()
+fn foot(world: &mut JoltWorld, height: f32) -> RagdollId {
+    let mut bones: List<BoneDesc> = List::empty()
     bones.push(
-        physics::BoneDesc {
+        BoneDesc {
             name: "foot"
             parent: none
             shape: Cuboid(vec3(0.1, 0.04, 0.15))
@@ -456,10 +459,10 @@ fn foot(world: &mut World, height: f32) -> physics::RagdollId {
             joint: Fixed
         }
     )
-    let desc = physics::RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
+    let desc = RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
     let mut pose: List<Transform> = List::empty()
     pose.push(Transform::at(vec3(0.0, height, 0.0)))
-    made(world, &desc, pose.as_slice()) else @fail "no foot"
+    jolt_made(world, &desc, pose.as_slice()) else @fail "no foot"
 }
 
 @test
@@ -467,8 +470,8 @@ fn a_foot_flat_on_the_floor_touches_it_at_its_four_corners() {
     let mut world = floor_world()
     let id = foot(&mut world, 0.2)
     for _ in 0..90 { world.step(1.0 / 60.0) }
-    let mut contacts: List<physics::Contact> = List::empty()
-    physics::World::ragdoll_contacts(&world, id, 0.01, &mut contacts)
+    let mut contacts: List<Contact> = List::empty()
+    World::ragdoll_contacts(&world, id, 0.01, &mut contacts)
     assert(contacts.len == 4, "four corners: {contacts.len}")
     let mut low = vec3(1.0, 1.0, 1.0)
     let mut high = vec3(-1.0, -1.0, -1.0)
@@ -481,7 +484,7 @@ fn a_foot_flat_on_the_floor_touches_it_at_its_four_corners() {
         high = vec3(high.x.max(c.point.x), 0.0, high.z.max(c.point.z))
     }
     assert(
-        near(high.x - low.x, 0.2) && near(high.z - low.z, 0.3)
+        jolt_near(high.x - low.x, 0.2) && jolt_near(high.z - low.z, 0.3)
         "as wide and long as the foot: {high.x - low.x} {high.z - low.z}"
     )
 }
@@ -490,11 +493,11 @@ fn a_foot_flat_on_the_floor_touches_it_at_its_four_corners() {
 fn a_body_in_the_air_touches_nothing_until_it_is_within_the_margin() {
     let mut world = floor_world()
     let id = foot(&mut world, 0.2)
-    let mut contacts: List<physics::Contact> = List::empty()
+    let mut contacts: List<Contact> = List::empty()
     // Its bottom is 0.16 up.
-    physics::World::ragdoll_contacts(&world, id, 0.05, &mut contacts)
+    World::ragdoll_contacts(&world, id, 0.05, &mut contacts)
     assert(contacts.len == 0, "out of reach: {contacts.len}")
-    physics::World::ragdoll_contacts(&world, id, 0.2, &mut contacts)
+    World::ragdoll_contacts(&world, id, 0.2, &mut contacts)
     assert(contacts.len > 0, "within a margin that reaches")
     let gap = contacts.get(0) else @fail "no contact"
     assert((gap.depth + 0.16).abs() < 0.02, "a gap is a depth below 0: {gap.depth}")
@@ -505,11 +508,11 @@ fn a_ragdoll_lying_on_the_floor_touches_it_and_not_itself() {
     let mut world = floor_world()
     let id = made_leg(&mut world, 1.0) else @fail "no leg"
     for _ in 0..240 { world.step(1.0 / 60.0) }
-    let mut contacts: List<physics::Contact> = List::empty()
-    physics::World::ragdoll_contacts(&world, id, 0.01, &mut contacts)
+    let mut contacts: List<Contact> = List::empty()
+    World::ragdoll_contacts(&world, id, 0.01, &mut contacts)
     assert(contacts.len > 0, "it lies on the floor")
     for c in &contacts {
-        assert(physics::World::ragdoll_bone(&world, c.body) == none, "what it touches is not its own body")
+        assert(World::ragdoll_bone(&world, c.body) == none, "what it touches is not its own body")
         assert(c.point.y.abs() < 0.03, "on the floor: {c.point.y}")
     }
 }
@@ -519,15 +522,13 @@ fn a_falling_ragdolls_bodies_move_down_as_fast_as_gravity_has_made_them_and_thei
     let mut world = floor_world()
     let id = made_leg(&mut world, 5.0) else @fail "no leg"
     for _ in 0..30 { world.step(1.0 / 60.0) }
-    let mut motion: List<physics::Motion> = List::empty()
+    let mut motion: List<Motion> = List::empty()
     for _ in 0..3 {
-        motion.push(
-            physics::Motion { centre: vec3(0.0, 0.0, 0.0), velocity: vec3(0.0, 0.0, 0.0), spin: vec3(0.0, 0.0, 0.0) }
-        )
+        motion.push(Motion { centre: vec3(0.0, 0.0, 0.0), velocity: vec3(0.0, 0.0, 0.0), spin: vec3(0.0, 0.0, 0.0) })
     }
-    physics::World::read_motion(&world, id, motion.as_slice_mut())
+    World::read_motion(&world, id, motion.as_slice_mut())
     let mut pose = leg_pose(0.0)
-    physics::World::read_pose(&world, id, pose.as_slice_mut())
+    World::read_pose(&world, id, pose.as_slice_mut())
     for b in 0..3 {
         let m = motion.get(b) else @fail "no motion"
         assert((m.velocity.y + 4.905).abs() < 0.1, "half a second of gravity: {m.velocity.y}")
@@ -536,27 +537,21 @@ fn a_falling_ragdolls_bodies_move_down_as_fast_as_gravity_has_made_them_and_thei
     // The thigh's middle is its capsule's, a quarter metre below its joint.
     let thigh = motion.get(1) else @fail "no thigh"
     let joint = pose.get(1) else @fail "no thigh"
-    assert(near(joint.position.y - thigh.centre.y, 0.25), "{joint.position.y} {thigh.centre.y}")
+    assert(jolt_near(joint.position.y - thigh.centre.y, 0.25), "{joint.position.y} {thigh.centre.y}")
 }
 
 // A character: a capsule that is given a velocity each step, and slides along what it meets.
 
 /// One step of a character that has gravity put in its velocity by the program: it falls at `g` until it stands, and goes `across` the while. What it is then.
-fn walk(
-    world: &mut World
-    id: physics::CharacterId
-    state: physics::CharacterState
-    across: Vec3
-    dt: f32
-) -> physics::CharacterState {
+fn walk(world: &mut JoltWorld, id: CharacterId, state: CharacterState, across: Vec3, dt: f32) -> CharacterState {
     let standing = state.ground == Standing
     let fall = if standing { 0.0 } else { state.velocity.y - 9.81 * dt }
-    physics::World::move_character(world, id, vec3(across.x, fall, across.z), dt)
+    World::move_character(world, id, vec3(across.x, fall, across.z), dt)
 }
 
-fn start(world: &mut World, at: Vec3) -> (physics::CharacterId, physics::CharacterState) {
-    let id = physics::World::add_character(world, &physics::CharacterDesc::person(), at)
-    (id, physics::World::character_state(world, id))
+fn start(world: &mut JoltWorld, at: Vec3) -> (CharacterId, CharacterState) {
+    let id = World::add_character(world, &CharacterDesc::person(), at)
+    (id, World::character_state(world, id))
 }
 
 @test
@@ -565,12 +560,12 @@ fn a_character_dropped_on_the_floor_lands_and_stands() {
     let (id, mut state) = start(&mut world, vec3(1.0, 2.0, -1.0))
     for _ in 0..120 { state = walk(&mut world, id, state, vec3(0.0, 0.0, 0.0), 1.0 / 60.0) }
     assert(state.ground == Standing, "it should stand on the floor")
-    assert(near(state.position.y, 0.0), "its feet are on the floor: {state.position.y}")
+    assert(jolt_near(state.position.y, 0.0), "its feet are on the floor: {state.position.y}")
     assert(
-        near(state.position.x, 1.0) && near(state.position.z, -1.0)
+        jolt_near(state.position.x, 1.0) && jolt_near(state.position.z, -1.0)
         "it fell straight down: {state.position.x} {state.position.z}"
     )
-    assert(near(state.ground_normal.y, 1.0), "the floor faces up: {state.ground_normal.y}")
+    assert(jolt_near(state.ground_normal.y, 1.0), "the floor faces up: {state.ground_normal.y}")
 }
 
 @test
@@ -579,8 +574,8 @@ fn a_character_that_is_given_a_velocity_goes_that_far_and_stays_on_the_floor() {
     let (id, mut state) = start(&mut world, vec3(0.0, 0.0, 0.0))
     for _ in 0..30 { state = walk(&mut world, id, state, vec3(0.0, 0.0, 0.0), 1.0 / 60.0) }
     for _ in 0..60 { state = walk(&mut world, id, state, vec3(3.0, 0.0, 0.0), 1.0 / 60.0) }
-    assert(near(state.position.x, 3.0), "three metres in a second: {state.position.x}")
-    assert(near(state.position.y, 0.0) && state.ground == Standing, "still on the floor: {state.position.y}")
+    assert(jolt_near(state.position.x, 3.0), "three metres in a second: {state.position.x}")
+    assert(jolt_near(state.position.y, 0.0) && state.ground == Standing, "still on the floor: {state.position.y}")
 }
 
 @test
@@ -593,13 +588,13 @@ fn a_character_walks_up_a_step_it_can_and_is_stopped_by_a_wall_it_cant() {
     for _ in 0..30 { state = walk(&mut world, id, state, vec3(0.0, 0.0, 0.0), 1.0 / 60.0) }
     // Two metres a second for 2.5 seconds: up the step by x = 3, then on to the wall.
     for _ in 0..90 { state = walk(&mut world, id, state, vec3(2.0, 0.0, 0.0), 1.0 / 60.0) }
-    assert(near(state.position.y, 0.3), "it is on the step: {state.position.y}")
+    assert(jolt_near(state.position.y, 0.3), "it is on the step: {state.position.y}")
     assert(state.ground == Standing, "and stands on it")
     for _ in 0..150 { state = walk(&mut world, id, state, vec3(2.0, 0.0, 0.0), 1.0 / 60.0) }
     // The step ends at x = 4: it walks down it and stays on the floor, and the wall's face is at x = 6, where its capsule (0.3 across) stops short of it and doesn't climb it.
     assert(state.position.x < 6.0 - 0.25 && state.position.x > 5.4, "stopped by the wall: {state.position.x}")
     assert(
-        near(state.position.y, 0.0) && state.ground == Standing
+        jolt_near(state.position.y, 0.0) && state.ground == Standing
         "down the step and on the floor, not up the wall: {state.position.y}"
     )
 }
@@ -608,11 +603,14 @@ fn a_character_walks_up_a_step_it_can_and_is_stopped_by_a_wall_it_cant() {
 fn a_character_can_be_placed_and_taken_out_of_the_world() {
     let mut world = floor_world()
     let (id, mut state) = start(&mut world, vec3(0.0, 0.0, 0.0))
-    physics::World::place_character(&mut world, id, vec3(4.0, 0.0, 5.0))
-    state = physics::World::character_state(&world, id)
-    assert(near(state.position.x, 4.0) && near(state.position.z, 5.0), "placed: {state.position.x} {state.position.z}")
-    physics::World::remove_character(&mut world, id)
-    state = physics::World::character_state(&world, id)
+    World::place_character(&mut world, id, vec3(4.0, 0.0, 5.0))
+    state = World::character_state(&world, id)
+    assert(
+        jolt_near(state.position.x, 4.0) && jolt_near(state.position.z, 5.0)
+        "placed: {state.position.x} {state.position.z}"
+    )
+    World::remove_character(&mut world, id)
+    state = World::character_state(&world, id)
     assert(state.ground == Air && state.position.x == 0.0, "gone")
     // The world goes on without it, and drops it again at its end.
     for _ in 0..10 { world.step(1.0 / 60.0) }
@@ -622,11 +620,11 @@ fn a_character_can_be_placed_and_taken_out_of_the_world() {
 fn a_ground_ray_goes_through_the_bones_of_a_ragdoll_to_the_floor_and_a_plain_ray_stops_at_them() {
     let mut world = floor_world()
     let _id = made_leg(&mut world, 2.0) else return
-    let down = physics::Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), 10.0)
-    let first = physics::World::ray(&world, down) else @fail "a ray down the leg hits it"
-    assert(physics::World::ragdoll_bone(&world, first.body) != none, "it hit a bone: {first.distance}")
-    let ground = physics::World::ground_ray(&world, down) else @fail "no floor under the leg"
-    assert(physics::World::ragdoll_bone(&world, ground.body) == none, "the floor, not a bone")
-    assert(near(ground.distance, 3.0), "the floor's top is 3 down: {ground.distance}")
-    assert(near(ground.normal.y, 1.0), "facing up")
+    let down = Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), 10.0)
+    let first = World::ray(&world, down) else @fail "a ray down the leg hits it"
+    assert(World::ragdoll_bone(&world, first.body) != none, "it hit a bone: {first.distance}")
+    let ground = World::ground_ray(&world, down) else @fail "no floor under the leg"
+    assert(World::ragdoll_bone(&world, ground.body) == none, "the floor, not a bone")
+    assert(jolt_near(ground.distance, 3.0), "the floor's top is 3 down: {ground.distance}")
+    assert(jolt_near(ground.normal.y, 1.0), "facing up")
 }

@@ -1,7 +1,7 @@
 //! A physics engine as the rest of the engine sees it: the `World` trait, and the plain data that
-//! goes in and out of it. A backend (`packages/jolt`, later) implements `World` and nothing outside
-//! it names the engine behind; code that needs physics (`packages/character`) is written once, for
-//! any `W: World`, and the program picks the backend where it makes one.
+//! goes in and out of it. A backend implements `World`, `JoltWorld` (`jolt.som`), Jolt Physics, or
+//! `FakeWorld`, and nothing outside it names the engine behind; code that needs physics is written
+//! once, for any `W: World`, and the program picks the backend where it makes one.
 //!
 //! ```
 //! use physics

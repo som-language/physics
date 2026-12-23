@@ -1,5 +1,5 @@
-// `som test packages/physics` runs these: the fake backend, and what is written against `World` calling
-// it, the way `packages/character` will call a real one.
+// The fake backend, and what is written against `World` calling
+// it, the way a program calls a real one.
 
 /// Whether `a` and `b` are within a millimetre.
 fn near(a: f32, b: f32) -> bool = (a - b).abs() < 0.001

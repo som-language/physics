@@ -1,19 +1,17 @@
-//! Jolt Physics behind `packages/physics`: `jolt::World` is a `physics::World`, so what's written
-//! against that (`packages/character`) runs on Jolt by making one here, and nothing outside this folder
-//! names Jolt.
+//! Jolt Physics behind `World`: what's written against that runs on Jolt by making a `JoltWorld`, and
+//! nothing outside this file names Jolt.
 //!
 //! ```
-//! use jolt
 //! use physics
 //!
-//! let mut world = jolt::World::new()
+//! let mut world = physics::JoltWorld::new()
 //! world.add_static_mesh(&vertices, &indices)
 //! world.step(1.0 / 60.0)
 //! let hit = world.ray(physics::Ray::new(vec3(0.0, 5.0, 0.0), vec3(0.0, -1.0, 0.0), 100.0))
 //! ```
 //!
 //! Jolt is C++, which som reaches through C: joltc (Amer Koleci's C interface to Jolt) and
-//! `packages/jolt/jolt_ext.cpp`, what joltc can't give a language that has no C++ callbacks, fetched and compiled by its
+//! `jolt_ext.cpp`, what joltc can't give a language that has no C++ callbacks, fetched and compiled by its
 //! `@package.som`, where `use jolt` finds it. A
 //! world steps on Jolt's own worker threads, which no code of the program runs on: what crosses is
 //! ids, transforms and slices.
@@ -30,7 +28,6 @@
 
 use som::mem
 use jolt
-use physics
 
 /// What doesn't move, and what does.
 @const STATIC: u32 = 0
@@ -146,7 +143,7 @@ fn hull_shape(hull: &List<Vec3>?) -> JPHShape {
 }
 
 /// A Jolt shape of `shape`, made new: the caller destroys it.
-fn make_shape(shape: physics::Shape) -> JPHShape = match shape {
+fn make_shape(shape: Shape) -> JPHShape = match shape {
     Sphere(radius) => jph_sphere_shape_create(radius) as JPHShape
     Cuboid(half) => {
         // Jolt rounds a box's edges a little and the radius can't be more than its smallest half.
@@ -179,7 +176,7 @@ struct Ragdoll {
 }
 
 /// A character: Jolt's `CharacterVirtual`, which isn't a body in the world but is moved through it, and how high a step it walks up.
-struct Walker {
+struct JoltWalker {
     handle: JPHCharacterVirtual
     step_up: f32
     /// False once it has been taken out of the world: its place stays, so the other characters' ids stay.
@@ -187,7 +184,7 @@ struct Walker {
 }
 
 /// Jolt's world.
-pub struct World {
+pub struct JoltWorld {
     system: JPHPhysicsSystem
     jobs: JPHJobSystem
     working: JPHTempAllocator
@@ -195,16 +192,16 @@ pub struct World {
     /// How many ragdolls have been made, which each one's collision group is by.
     made: u32
     /// The characters made, by `CharacterId`: a taken one keeps its place.
-    characters: List<Walker>
+    characters: List<JoltWalker>
 }
 
-impl World {
+impl JoltWorld {
     /// A world with a thread for each core less one to step on.
-    pub fn new() -> World = World::with_threads(-1)
+    pub fn new() -> JoltWorld = JoltWorld::with_threads(-1)
 
     /// A world that steps on `threads` threads besides the caller's: 0 steps on the caller's alone,
     /// -1 is a thread for each core less one.
-    pub fn with_threads(threads: i32) -> World {
+    pub fn with_threads(threads: i32) -> JoltWorld {
         jolt_ext_init()
 
         let layers = jph_broad_phase_layer_interface_table_create(5, 2)
@@ -252,8 +249,8 @@ impl World {
             max_barriers: JPH_MAX_PHYSICS_BARRIERS
             num_threads: threads
         }
-        World {
-            system,
+        JoltWorld {
+            system
             jobs: jph_job_system_thread_pool_create(&config)
             working: jolt_ext_temp_allocator_create(WORKING_SPACE)
             ragdolls: List::empty()
@@ -263,7 +260,7 @@ impl World {
     }
 
     /// A body that doesn't move, of `shape` at `at`.
-    pub fn add_static(&mut self, shape: physics::Shape, at: Transform) -> physics::BodyId {
+    pub fn add_static(&mut self, shape: Shape, at: Transform) -> BodyId {
         let made = make_shape(shape)
         let id = .add_body(made, at, JPHMotionType::JPHMotionTypeStatic, STATIC)
         jph_shape_destroy(made)
@@ -271,7 +268,7 @@ impl World {
     }
 
     /// A body that moves, of `shape` at `at`, as heavy as that much of Jolt's default density.
-    pub fn add_dynamic(&mut self, shape: physics::Shape, at: Transform) -> physics::BodyId {
+    pub fn add_dynamic(&mut self, shape: Shape, at: Transform) -> BodyId {
         let made = make_shape(shape)
         let id = .add_body(made, at, JPHMotionType::JPHMotionTypeDynamic, MOVING)
         jph_shape_destroy(made)
@@ -280,7 +277,7 @@ impl World {
 
     /// The level, as triangles: `vertices` joined three at a time by `indices`. Solid on both sides.
     /// None if there isn't a triangle to make.
-    pub fn add_static_mesh(&mut self, vertices: &[Vec3], indices: &[u32]) -> physics::BodyId? {
+    pub fn add_static_mesh(&mut self, vertices: &[Vec3], indices: &[u32]) -> BodyId? {
         return none if indices.len < 3
         let mut points: List<JPHVec3> = List::empty()
         for i in 0..vertices.len { points.push(vec(vertices[i])) }
@@ -314,7 +311,7 @@ impl World {
     }
 
     /// Where the body is now.
-    pub fn transform_of(&self, body: physics::BodyId) -> Transform {
+    pub fn transform_of(&self, body: BodyId) -> Transform {
         let mut position = JPHVec3 { x: 0.0, y: 0.0, z: 0.0 }
         let mut rotation = JPHQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
         jph_body_interface_get_position_and_rotation(
@@ -327,7 +324,7 @@ impl World {
     }
 
     /// How fast the body is moving, in metres a second.
-    pub fn velocity_of(&self, body: physics::BodyId) -> Vec3 {
+    pub fn velocity_of(&self, body: BodyId) -> Vec3 {
         let mut velocity = JPHVec3 { x: 0.0, y: 0.0, z: 0.0 }
         jph_body_interface_get_linear_velocity(
             jph_physics_system_get_body_interface(.system)
@@ -337,7 +334,7 @@ impl World {
         vec3_of(&velocity)
     }
 
-    fn add_body(&self, shape: JPHShape, at: Transform, motion: JPHMotionType, layer: u32) -> physics::BodyId {
+    fn add_body(&self, shape: JPHShape, at: Transform, motion: JPHMotionType, layer: u32) -> BodyId {
         let position = vec(at.position)
         let rotation = quat(at.rotation)
         let settings = jph_body_creation_settings_create3(shape, &position, &rotation, motion, layer)
@@ -345,10 +342,10 @@ impl World {
         let id = jph_body_interface_create_and_add_body(bodies, settings, JPHActivation::JPHActivationActivate)
         jph_body_creation_settings_destroy(settings)
         jph_body_interface_set_friction(bodies, id, WORLD_FRICTION)
-        physics::BodyId { index: id }
+        BodyId { index: id }
     }
 
-    /// Hangs part `part` of `settings` from its parent by a swing and twist with a person's ranges (`physics::Joint::Ball`), `bone`, `flex` and `side` being axes in the world: a pyramid of swing about `flex` and `side`, whose middle
+    /// Hangs part `part` of `settings` from its parent by a swing and twist with a person's ranges (`Joint::Ball`), `bone`, `flex` and `side` being axes in the world: a pyramid of swing about `flex` and `side`, whose middle
     /// is where the ranges' are, by turning the parent's frame to it, and a twist range of its own.
     fn ball(
         settings: JPHRagdollSettings
@@ -406,7 +403,7 @@ impl World {
     }
 }
 
-impl Drop for World {
+impl Drop for JoltWorld {
     fn drop(&mut self) {
         // A character is made in the system and goes before it.
         for c in 0..self.characters.len {
@@ -456,14 +453,14 @@ impl Ragdoll {
     }
 }
 
-impl physics::World for World {
+impl World for JoltWorld {
     fn step(&mut self, dt: f32) {
         // Each collision step is at most a sixtieth of a second.
         let steps = (dt / STEP).ceil().max(1.0) as i32
         jph_physics_system_update(.system, dt, steps, .working, .jobs)
     }
 
-    fn ray(&self, ray: physics::Ray) -> physics::RayHit? {
+    fn ray(&self, ray: Ray) -> RayHit? {
         let origin = vec(ray.origin)
         let reach = vec(ray.dir * ray.length)
         let mut hit = JoltExtHit {
@@ -473,15 +470,15 @@ impl physics::World for World {
             body: 0
         }
         return none if !jolt_ext_cast_ray_closest(self.system, &origin, &reach, &mut hit)
-        physics::RayHit {
+        RayHit {
             distance: hit.fraction * ray.length
             point: vec3_of(&hit.point)
             normal: vec3_of(&hit.normal)
-            body: physics::BodyId { index: hit.body }
+            body: BodyId { index: hit.body }
         }
     }
 
-    fn ground_ray(&self, ray: physics::Ray) -> physics::RayHit? {
+    fn ground_ray(&self, ray: Ray) -> RayHit? {
         let origin = vec(ray.origin)
         let reach = vec(ray.dir * ray.length)
         let mut hit = JoltExtHit {
@@ -491,15 +488,15 @@ impl physics::World for World {
             body: 0
         }
         return none if !jolt_ext_cast_ray_closest_no_ragdolls(self.system, &origin, &reach, &mut hit)
-        physics::RayHit {
+        RayHit {
             distance: hit.fraction * ray.length
             point: vec3_of(&hit.point)
             normal: vec3_of(&hit.normal)
-            body: physics::BodyId { index: hit.body }
+            body: BodyId { index: hit.body }
         }
     }
 
-    fn sweep(&self, shape: physics::Shape, from: Transform, motion: Vec3) -> physics::SweepHit? {
+    fn sweep(&self, shape: Shape, from: Transform, motion: Vec3) -> SweepHit? {
         let made = make_shape(shape)
         let matrix = from as Mat4
         // joltc's matrix, four columns of four floats, one after the other: the header's array is one som can't read.
@@ -553,15 +550,15 @@ impl physics::World for World {
         // The axis is the way the thing that was hit would move to get clear, so the surface faces the other way.
         let axis = vec3_of(&closest.axis)
         let normal = if axis.length > 0.000001 { -axis.normalized } else { vec3(0.0, 1.0, 0.0) }
-        physics::SweepHit {
+        SweepHit {
             fraction: closest.fraction
             point: vec3_of(&closest.point)
             normal
-            body: physics::BodyId { index: closest.body }
+            body: BodyId { index: closest.body }
         }
     }
 
-    fn add_ragdoll(&mut self, desc: &physics::RagdollDesc, pose: &[Transform]) -> physics::RagdollId {
+    fn add_ragdoll(&mut self, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId {
         let count = desc.bones.len
         let mut parents: List<i32> = List::with_capacity(count)
         for b in 0..count {
@@ -666,8 +663,8 @@ impl physics::World for World {
                 let parent_bone = bones.get(*above) else continue
                 let parent = pose.get(*parent_bone) else continue
                 match bone.joint {
-                    Fixed => World::swing_twist(settings, i, at, 0.0, 0.0, 0.0)
-                    SwingTwist { swing, twist_min, twist_max } => World::swing_twist(
+                    Fixed => JoltWorld::swing_twist(settings, i, at, 0.0, 0.0, 0.0)
+                    SwingTwist { swing, twist_min, twist_max } => JoltWorld::swing_twist(
                         settings
                         i
                         at
@@ -684,7 +681,7 @@ impl physics::World for World {
                         side_max
                         twist_min
                         twist_max
-                    } => World::ball(
+                    } => JoltWorld::ball(
                         settings
                         i
                         at
@@ -762,7 +759,7 @@ impl physics::World for World {
         jph_skeleton_pose_set_skeleton(skeleton_pose, skeleton)
         .ragdolls.push(
             Ragdoll {
-                handle,
+                handle
                 settings
                 skeleton
                 pose: skeleton_pose
@@ -775,17 +772,17 @@ impl physics::World for World {
                 alive: true
             }
         )
-        physics::RagdollId { index: (.ragdolls.len - 1) as u32 }
+        RagdollId { index: (.ragdolls.len - 1) as u32 }
     }
 
-    fn push(&mut self, body: physics::BodyId, impulse: Vec3, at: Vec3) {
+    fn push(&mut self, body: BodyId, impulse: Vec3, at: Vec3) {
         let bodies = jph_physics_system_get_body_interface(.system)
         let mut by = vec(impulse)
         let mut place = vec(at)
         jph_body_interface_add_impulse2(bodies, body.index, &mut by, &mut place)
     }
 
-    fn pin(&mut self, body: physics::BodyId, at: Transform?, dt: f32) {
+    fn pin(&mut self, body: BodyId, at: Transform?, dt: f32) {
         let bodies = jph_physics_system_get_body_interface(.system)
         let now = jph_body_interface_get_motion_type(bodies, body.index)
         let to = at else {
@@ -813,7 +810,7 @@ impl physics::World for World {
         jph_body_interface_move_kinematic(bodies, body.index, &mut position, &mut rotation, dt)
     }
 
-    fn isolate(&mut self, body: physics::BodyId, role: physics::Role) {
+    fn isolate(&mut self, body: BodyId, role: Role) {
         let bodies = jph_physics_system_get_body_interface(.system)
         // A body that hangs from the body without being part of it stays what it is.
         return if jph_body_interface_get_object_layer(bodies, body.index) == SECONDARY
@@ -825,7 +822,7 @@ impl physics::World for World {
         jph_body_interface_set_object_layer(bodies, body.index, layer)
     }
 
-    fn place(&mut self, body: physics::BodyId, at: Transform) {
+    fn place(&mut self, body: BodyId, at: Transform) {
         let bodies = jph_physics_system_get_body_interface(.system)
         let position = vec(at.position)
         let rotation = quat(at.rotation)
@@ -841,7 +838,7 @@ impl physics::World for World {
         jph_body_interface_set_linear_and_angular_velocity(bodies, body.index, &mut at_rest, &mut unturning)
     }
 
-    fn carry(&mut self, body: physics::BodyId, velocity: Vec3) {
+    fn carry(&mut self, body: BodyId, velocity: Vec3) {
         let bodies = jph_physics_system_get_body_interface(.system)
         let mut v = vec(velocity)
         let mut still = vec(vec3(0.0, 0.0, 0.0))
@@ -849,7 +846,7 @@ impl physics::World for World {
         jph_body_interface_set_linear_and_angular_velocity(bodies, body.index, &mut v, &mut still)
     }
 
-    fn remove_ragdoll(&mut self, id: physics::RagdollId) {
+    fn remove_ragdoll(&mut self, id: RagdollId) {
         let ragdoll = .ragdolls.get_mut(id.index) else return
         return if !ragdoll.alive
         ragdoll.alive = false
@@ -860,29 +857,26 @@ impl physics::World for World {
         jph_skeleton_destroy(ragdoll.skeleton)
     }
 
-    fn ragdoll_body(&self, id: physics::RagdollId, bone: usize) -> physics::BodyId {
-        let ragdoll = .ragdolls.get(id.index) else return physics::BodyId { index: 0 }
-        return physics::BodyId { index: 0 } if !ragdoll.alive
-        physics::BodyId { index: ragdoll.body(bone) }
+    fn ragdoll_body(&self, id: RagdollId, bone: usize) -> BodyId {
+        let ragdoll = .ragdolls.get(id.index) else return BodyId { index: 0 }
+        return BodyId { index: 0 } if !ragdoll.alive
+        BodyId { index: ragdoll.body(bone) }
     }
 
-    fn ragdoll_bone(&self, body: physics::BodyId) -> (physics::RagdollId, usize)? {
+    fn ragdoll_bone(&self, body: BodyId) -> (RagdollId, usize)? {
         for r in 0..self.ragdolls.len {
             let ragdoll = .ragdolls.get(r) else continue
             continue if !ragdoll.alive
             for k in 0..ragdoll.bones.len {
                 let bone = &ragdoll.bones[k]
-                return (physics::RagdollId { index: r as u32 }, *bone) if jph_ragdoll_get_body_id(
-                    ragdoll.handle
-                    k as i32
-                )
+                return (RagdollId { index: r as u32 }, *bone) if jph_ragdoll_get_body_id(ragdoll.handle, k as i32)
                     == body.index
             }
         }
         none
     }
 
-    fn set_grip(&mut self, id: physics::RagdollId, factor: f32) {
+    fn set_grip(&mut self, id: RagdollId, factor: f32) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         let bodies = jph_physics_system_get_body_interface(.system)
@@ -892,7 +886,7 @@ impl physics::World for World {
         }
     }
 
-    fn wake(&mut self, id: physics::RagdollId) {
+    fn wake(&mut self, id: RagdollId) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         jph_ragdoll_activate(ragdoll.handle, true)
@@ -912,7 +906,7 @@ impl physics::World for World {
         }
     }
 
-    fn drive(&mut self, id: physics::RagdollId, turns: &[Quat], strength: &[f32]) {
+    fn drive(&mut self, id: RagdollId, turns: &[Quat], strength: &[f32]) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         return if turns.len != ragdoll.parents.len
@@ -944,7 +938,7 @@ impl physics::World for World {
         jolt_ext_ragdoll_set_strength(ragdoll.handle, first, strengths.len as i32, MAX_FREQUENCY, DAMPING)
     }
 
-    fn turn(&mut self, id: physics::RagdollId, torques: &[Vec3]) {
+    fn turn(&mut self, id: RagdollId, torques: &[Vec3]) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         let bodies = jph_physics_system_get_body_interface(.system)
@@ -963,7 +957,7 @@ impl physics::World for World {
         }
     }
 
-    fn set_muscles(&mut self, id: physics::RagdollId, muscles: &[physics::Muscle]) {
+    fn set_muscles(&mut self, id: RagdollId, muscles: &[Muscle]) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         return if muscles.len != ragdoll.parents.len
@@ -983,7 +977,7 @@ impl physics::World for World {
         jolt_ext_ragdoll_set_muscles(ragdoll.handle, k, c, t, stiffness.len as i32)
     }
 
-    fn read_pose(&self, id: physics::RagdollId, into: &mut [Transform]) {
+    fn read_pose(&self, id: RagdollId, into: &mut [Transform]) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         let bodies = jph_physics_system_get_body_interface(.system)
@@ -997,7 +991,7 @@ impl physics::World for World {
         }
     }
 
-    fn read_motion(&self, id: physics::RagdollId, into: &mut [physics::Motion]) {
+    fn read_motion(&self, id: RagdollId, into: &mut [Motion]) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         let bodies = jph_physics_system_get_body_interface(.system)
@@ -1018,11 +1012,11 @@ impl physics::World for World {
                 jph_body_interface_get_position_and_rotation(bodies, body, &mut position, &mut rotation)
                 middle = (Transform::new(vec3_of(&position), quat_of(&rotation)) * *offset).position
             }
-            into[b] = physics::Motion { centre: middle, velocity: vec3_of(&velocity), spin: vec3_of(&spin) }
+            into[b] = Motion { centre: middle, velocity: vec3_of(&velocity), spin: vec3_of(&spin) }
         }
     }
 
-    fn ragdoll_contacts(&self, id: physics::RagdollId, margin: f32, into: &mut List<physics::Contact>) {
+    fn ragdoll_contacts(&self, id: RagdollId, margin: f32, into: &mut List<Contact>) {
         let ragdoll = .ragdolls.get(id.index) else return
         return if !ragdoll.alive
         let mut found: [JoltExtContact; CONTACTS_A_BODY] = zeroed()
@@ -1034,19 +1028,19 @@ impl physics::World for World {
             for c in 0..(count as usize).min(CONTACTS_A_BODY) {
                 let contact = found.get(c) else break
                 into.push(
-                    physics::Contact {
+                    Contact {
                         bone: b
                         point: vec3_of(&contact.point)
                         normal: vec3_of(&contact.normal)
                         depth: contact.depth
-                        body: physics::BodyId { index: contact.body }
+                        body: BodyId { index: contact.body }
                     }
                 )
             }
         }
     }
 
-    fn add_character(&mut self, desc: &physics::CharacterDesc, at: Vec3) -> physics::CharacterId {
+    fn add_character(&mut self, desc: &CharacterDesc, at: Vec3) -> CharacterId {
         let half = desc.height * 0.5
         let shape = jph_capsule_shape_create((half - desc.radius).max(0.01), desc.radius) as JPHShape
         let mut settings: JPHCharacterVirtualSettings = zeroed()
@@ -1062,11 +1056,11 @@ impl physics::World for World {
         let upright = JPHQuat { x: 0.0, y: 0.0, z: 0.0, w: 1.0 }
         let handle = jph_character_virtual_create(&settings, &position, &upright, 0, .system)
         jph_shape_destroy(shape)
-        .characters.push(Walker { handle, step_up: desc.step_height, alive: true })
-        physics::CharacterId { index: (.characters.len - 1) as u32 }
+        .characters.push(JoltWalker { handle, step_up: desc.step_height, alive: true })
+        CharacterId { index: (.characters.len - 1) as u32 }
     }
 
-    fn move_character(&mut self, id: physics::CharacterId, velocity: Vec3, dt: f32) -> physics::CharacterState {
+    fn move_character(&mut self, id: CharacterId, velocity: Vec3, dt: f32) -> CharacterState {
         let walker = .characters.get(id.index) else return nowhere()
         return nowhere() if !walker.alive
         let handle = walker.handle
@@ -1095,7 +1089,7 @@ impl physics::World for World {
         .character_state(id)
     }
 
-    fn character_state(&self, id: physics::CharacterId) -> physics::CharacterState {
+    fn character_state(&self, id: CharacterId) -> CharacterState {
         let walker = .characters.get(id.index) else return nowhere()
         return nowhere() if !walker.alive
         let handle = walker.handle
@@ -1118,7 +1112,7 @@ impl physics::World for World {
         } else {
             Air
         }
-        physics::CharacterState {
+        CharacterState {
             position: vec3_of(&position)
             velocity: vec3_of(&velocity)
             ground
@@ -1127,7 +1121,7 @@ impl physics::World for World {
         }
     }
 
-    fn place_character(&mut self, id: physics::CharacterId, at: Vec3) {
+    fn place_character(&mut self, id: CharacterId, at: Vec3) {
         let walker = .characters.get(id.index) else return
         return if !walker.alive
         let handle = walker.handle
@@ -1146,7 +1140,7 @@ impl physics::World for World {
         )
     }
 
-    fn remove_character(&mut self, id: physics::CharacterId) {
+    fn remove_character(&mut self, id: CharacterId) {
         let walker = .characters.get_mut(id.index) else return
         return if !walker.alive
         walker.alive = false
@@ -1155,8 +1149,8 @@ impl physics::World for World {
 }
 
 /// What a character that isn't there is: nowhere, still, in the air.
-fn nowhere() -> physics::CharacterState {
-    physics::CharacterState {
+fn nowhere() -> CharacterState {
+    CharacterState {
         position: vec3(0.0, 0.0, 0.0)
         velocity: vec3(0.0, 0.0, 0.0)
         ground: Air
