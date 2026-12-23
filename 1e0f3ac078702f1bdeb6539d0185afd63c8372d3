@@ -1,0 +1,593 @@
+version 0.1.0
+source .build/imports/jolt.som 3b1dcb1d6cebaeb4
+source fake.som 9bd5e465a1afeb49
+source jolt.som 775bc12892b62b65
+source jolt_tests.som 1e833f88dfbc9572
+source physics.som 813055c53a16b4c0
+source tests.som 1d595dd5ebadcd97
+struct FakeWorld { floor: f32, steps: u32, time: f32, gravity: Vec3, .. }
+impl FakeWorld {
+    fn flat(height: f32) -> FakeWorld
+}
+impl World for FakeWorld
+struct JoltWorld { .. }
+impl JoltWorld {
+    fn new() -> JoltWorld
+    fn with_threads(threads: i32) -> JoltWorld
+    fn add_static(&mut self, shape: Shape, at: Transform) -> BodyId
+    fn add_dynamic(&mut self, shape: Shape, at: Transform) -> BodyId
+    fn add_static_mesh(&mut self, vertices: &[Vector<3, f32>], indices: &[u32]) -> BodyId?
+    fn transform_of(&self, body: BodyId) -> Transform
+    fn velocity_of(&self, body: BodyId) -> Vector<3, f32>
+}
+impl Drop for JoltWorld
+impl World for JoltWorld
+struct BodyId { index: u32 }
+impl Copy for BodyId
+struct RagdollId { index: u32 }
+impl Copy for RagdollId
+struct Ray { origin: Vec3, dir: Vec3, length: f32 }
+impl Copy for Ray
+impl Ray {
+    fn new(origin: Vector<3, f32>, dir: Vector<3, f32>, length: f32) -> Ray
+    fn at(&self, t: f32) -> Vector<3, f32>
+}
+struct RayHit { distance: f32, point: Vec3, normal: Vec3, body: BodyId }
+impl Copy for RayHit
+enum Shape { Sphere(f32), Cuboid(Vec3), Capsule { radius: f32, half_height: f32 } }
+impl Copy for Shape
+impl Shape {
+    fn reach(&self, dir: Vector<3, f32>) -> f32
+}
+struct SweepHit { fraction: f32, point: Vec3, normal: Vec3, body: BodyId }
+impl Copy for SweepHit
+enum Role { Off, Held, Free }
+struct CharacterId { index: u32 }
+impl Copy for CharacterId
+struct CharacterDesc { radius: f32, height: f32, mass: f32, max_slope: f32, step_height: f32, push: f32 }
+impl CharacterDesc {
+    fn person() -> CharacterDesc
+}
+enum Ground { Standing, Steep, Unsupported, Air }
+impl Copy for Ground
+impl Eq for Ground
+struct CharacterState { position: Vec3, velocity: Vec3, ground: Ground, ground_normal: Vec3, ground_velocity: Vec3 }
+impl Copy for CharacterState
+enum Joint { Fixed, Hinge { axis: Vec3, min: f32, max: f32 }, SwingTwist { swing: f32, twist_min: f32, twist_max: f32 }, Ball { bone: Vec3, flex_axis: Vec3, flex_min: f32, flex_max: f32, side_min: f32, side_max: f32, twist_min: f32, twist_max: f32 } }
+impl Copy for Joint
+struct BoneDesc { name: string, parent: usize?, shape: Shape, offset: Transform, mass: f32, joint: Joint }
+struct Muscle { stiffness: f32, damping: f32, limit: f32 }
+impl Copy for Muscle
+struct Motion { centre: Vec3, velocity: Vec3, spin: Vec3 }
+impl Copy for Motion
+struct Contact { bone: usize, point: Vec3, normal: Vec3, depth: f32, body: BodyId }
+impl Copy for Contact
+struct RagdollDesc { bones: List<BoneDesc>, hulls: List<List<Vec3>>, carried: List<bool>, secondary: List<bool> }
+trait World {
+    pub fn set_gravity(&mut self, gravity: Vector<3, f32>)
+    pub fn step(&mut self, dt: f32)
+    pub fn ray(&self, ray: Ray) -> RayHit?
+    pub fn ground_ray(&self, ray: Ray) -> RayHit?
+    pub fn sweep(&self, shape: Shape, from: Transform, motion: Vector<3, f32>) -> SweepHit?
+    pub fn add_ragdoll(&mut self, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId @require pose.len == desc.bones.len
+    pub fn drive(&mut self, id: RagdollId, turns: &[Quat<f32>], strength: &[f32]) @require turns.len == strength.len
+    pub fn set_muscles(&mut self, id: RagdollId, muscles: &[Muscle])
+    pub fn turn(&mut self, id: RagdollId, torques: &[Vector<3, f32>])
+    pub fn push(&mut self, body: BodyId, impulse: Vector<3, f32>, at: Vector<3, f32>)
+    pub fn carry(&mut self, body: BodyId, velocity: Vector<3, f32>)
+    pub fn isolate(&mut self, body: BodyId, role: Role)
+    pub fn place(&mut self, body: BodyId, at: Transform)
+    pub fn pin(&mut self, body: BodyId, at: Transform?, dt: f32)
+    pub fn ragdoll_body(&self, id: RagdollId, bone: usize) -> BodyId
+    pub fn remove_ragdoll(&mut self, id: RagdollId)
+    pub fn ragdoll_bone(&self, body: BodyId) -> (RagdollId, usize)?
+    pub fn set_grip(&mut self, id: RagdollId, factor: f32) = …
+    pub fn wake(&mut self, id: RagdollId)
+    pub fn read_pose(&self, id: RagdollId, into: &mut [Transform])
+    pub fn read_motion(&self, id: RagdollId, into: &mut [Motion])
+    pub fn ragdoll_contacts(&self, id: RagdollId, margin: f32, into: &mut List<Contact>)
+    pub fn add_character(&mut self, desc: &CharacterDesc, at: Vector<3, f32>) -> CharacterId
+    pub fn move_character(&mut self, id: CharacterId, velocity: Vector<3, f32>, dt: f32) -> CharacterState
+    pub fn character_state(&self, id: CharacterId) -> CharacterState
+    pub fn place_character(&mut self, id: CharacterId, at: Vector<3, f32>)
+    pub fn remove_character(&mut self, id: CharacterId)
+}
+any World
+mod extern::jolt
+struct JPHAABox { min: JPHVec3, max: JPHVec3 }
+struct JPHBodyActivationListenerProcs { on_body_activated: fn(*, u32, u64), on_body_deactivated: fn(*, u32, u64) }
+struct JPHBodyDrawFilterProcs { should_draw: fn(*, JPHBody) -> bool }
+struct JPHBodyFilterProcs { should_collide: fn(*, u32) -> bool, should_collide_locked: fn(*, JPHBody) -> bool }
+struct JPHBodyLockRead { lock_interface: JPHBodyLockInterface, mutex: JPHSharedMutex, body: JPHBody }
+struct JPHBodyLockWrite { lock_interface: JPHBodyLockInterface, mutex: JPHSharedMutex, body: JPHBody }
+struct JPHBroadPhaseCastResult { body_id: u32, fraction: f32 }
+struct JPHBroadPhaseLayerFilterProcs { should_collide: fn(*, u8) -> bool }
+struct JPHCharacterBaseSettings { up: JPHVec3, supporting_volume: JPHPlane, max_slope_angle: f32, enhanced_internal_edge_removal: bool, shape: JPHShape }
+struct JPHCharacterContact { hash: u64, body_b: u32, character_idb: u32, sub_shape_idb: u32, position: JPHVec3, linear_velocity: JPHVec3, contact_normal: JPHVec3, surface_normal: JPHVec3, distance: f32, fraction: f32, motion_type_b: JPHMotionType, is_sensor_b: bool, character_b: JPHCharacterVirtual, user_data: u64, material: JPHPhysicsMaterial, had_collision: bool, was_discarded: bool, can_push_character: bool, is_back_facing_contact: bool }
+struct JPHCharacterContactListenerProcs { on_adjust_body_velocity: fn(*, JPHCharacterVirtual, JPHBody, *, *), on_contact_validate: fn(*, JPHCharacterVirtual, *) -> bool, on_character_contact_validate: fn(*, JPHCharacterVirtual, *) -> bool, on_contact_added: fn(*, JPHCharacterVirtual, *, *), on_contact_persisted: fn(*, JPHCharacterVirtual, *, *), on_contact_removed: fn(*, JPHCharacterVirtual, u32, u32), on_character_contact_added: fn(*, JPHCharacterVirtual, *, *), on_character_contact_persisted: fn(*, JPHCharacterVirtual, *, *), on_character_contact_removed: fn(*, JPHCharacterVirtual, u32, u32), on_contact_solve: fn(*, JPHCharacterVirtual, u32, u32, *, *, *, JPHPhysicsMaterial, *, *), on_character_contact_solve: fn(*, JPHCharacterVirtual, JPHCharacterVirtual, u32, *, *, *, JPHPhysicsMaterial, *, *) }
+struct JPHCharacterContactSettings { can_push_character: bool, can_receive_impulses: bool }
+struct JPHCharacterSettings { base: JPHCharacterBaseSettings, layer: u32, mass: f32, friction: f32, gravity_factor: f32, allowed_do_fs: JPHAllowedDOFs }
+struct JPHCharacterVirtualSettings { base: JPHCharacterBaseSettings, id: u32, mass: f32, max_strength: f32, shape_offset: JPHVec3, back_face_mode: JPHBackFaceMode, predictive_contact_distance: f32, max_collision_iterations: u32, max_constraint_iterations: u32, min_time_remaining: f32, collision_tolerance: f32, character_padding: f32, max_num_hits: u32, hit_reduction_cos_max_angle: f32, penetration_recovery_speed: f32, inner_body_shape: JPHShape, inner_body_id_override: u32, inner_body_layer: u32 }
+struct JPHCharacterVsCharacterCollisionProcs { collide_character: fn(*, JPHCharacterVirtual, *, *, *), cast_character: fn(*, JPHCharacterVirtual, *, *, *, *) }
+struct JPHCollidePointResult { body_id: u32, sub_shape_id2: u32 }
+struct JPHCollideSettingsBase { active_edge_mode: JPHActiveEdgeMode, collect_faces_mode: JPHCollectFacesMode, collision_tolerance: f32, penetration_tolerance: f32, active_edge_movement_direction: JPHVec3 }
+struct JPHCollideShapeResult { contact_point_on1: JPHVec3, contact_point_on2: JPHVec3, penetration_axis: JPHVec3, penetration_depth: f32, sub_shape_id1: u32, sub_shape_id2: u32, body_id2: u32, shape1_face_count: u32, shape1_faces: *, shape2_face_count: u32, shape2_faces: * }
+struct JPHCollideShapeSettings { base: JPHCollideSettingsBase, max_separation_distance: f32, back_face_mode: JPHBackFaceMode }
+struct JPHCollisionEstimationResult { linear_velocity1: JPHVec3, angular_velocity1: JPHVec3, linear_velocity2: JPHVec3, angular_velocity2: JPHVec3, friction_point: JPHVec3, friction_impulse: JPHVec3, angular_friction_impulse: f32, contact_impulse_count: u32, contact_impulses: * }
+struct JPHCollisionGroup { group_filter: JPHGroupFilter, group_id: u32, sub_group_id: u32 }
+struct JPHConeConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, point1: JPHVec3, twist_axis1: JPHVec3, point2: JPHVec3, twist_axis2: JPHVec3, half_cone_angle: f32 }
+struct JPHConstraintSettings { enabled: bool, constraint_priority: u32, num_velocity_steps_override: u32, num_position_steps_override: u32, draw_constraint_size: f32, user_data: u64 }
+struct JPHContactListenerProcs { on_contact_validate: fn(*, JPHBody, JPHBody, *, *) -> JPHValidateResult, on_contact_added: fn(*, JPHBody, JPHBody, JPHContactManifold, *), on_contact_persisted: fn(*, JPHBody, JPHBody, JPHContactManifold, *), on_contact_removed: fn(*, *) }
+struct JPHContactSettings { combined_friction: f32, combined_restitution: f32, inv_mass_scale1: f32, inv_inertia_scale1: f32, inv_mass_scale2: f32, inv_inertia_scale2: f32, is_sensor: u32, relative_linear_surface_velocity: JPHVec3, relative_angular_surface_velocity: JPHVec3 }
+struct JPHDebugRendererProcs { draw_line: fn(*, *, *, u32), draw_triangle: fn(*, *, *, *, u32, JPHDebugRendererCastShadow), draw_text3d: fn(*, *, cstr, u32, f32) }
+struct JPHDistanceConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, point1: JPHVec3, point2: JPHVec3, min_distance: f32, max_distance: f32, limits_spring_settings: JPHSpringSettings }
+struct JPHDrawSettings { draw_get_support_function: bool, draw_support_direction: bool, draw_get_supporting_face: bool, draw_shape: bool, draw_shape_wireframe: bool, draw_shape_color: JPHBodyManagerShapeColor, draw_bounding_box: bool, draw_center_of_mass_transform: bool, draw_world_transform: bool, draw_velocity: bool, draw_mass_and_inertia: bool, draw_sleep_stats: bool, draw_soft_body_vertices: bool, draw_soft_body_vertex_velocities: bool, draw_soft_body_edge_constraints: bool, draw_soft_body_bend_constraints: bool, draw_soft_body_volume_constraints: bool, draw_soft_body_skin_constraints: bool, draw_soft_body_lra_constraints: bool, draw_soft_body_predicted_bounds: bool, draw_soft_body_constraint_color: JPHSoftBodyConstraintColor }
+struct JPHExtendedUpdateSettings { stick_to_floor_step_down: JPHVec3, walk_stairs_step_up: JPHVec3, walk_stairs_min_step_forward: f32, walk_stairs_step_forward_test: f32, walk_stairs_cos_angle_forward_contact: f32, walk_stairs_step_down_extra: JPHVec3 }
+struct JPHFixedConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, auto_detect_point: bool, point1: JPHVec3, axis_x1: JPHVec3, axis_y1: JPHVec3, point2: JPHVec3, axis_x2: JPHVec3, axis_y2: JPHVec3 }
+struct JPHGearConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, hinge_axis1: JPHVec3, hinge_axis2: JPHVec3, ratio: f32 }
+struct JPHHingeConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, point1: JPHVec3, hinge_axis1: JPHVec3, normal_axis1: JPHVec3, point2: JPHVec3, hinge_axis2: JPHVec3, normal_axis2: JPHVec3, limits_min: f32, limits_max: f32, limits_spring_settings: JPHSpringSettings, max_friction_torque: f32, motor_settings: JPHMotorSettings }
+struct JPHIndexedTriangle { i1: u32, i2: u32, i3: u32, material_index: u32, user_data: u32 }
+struct JPHIndexedTriangleNoMaterial { i1: u32, i2: u32, i3: u32 }
+struct JPHJobSystemConfig { context: *, queue_job: *, queue_jobs: *, max_concurrency: u32, max_barriers: u32 }
+struct JPHMotorSettings { spring_settings: JPHSpringSettings, min_force_limit: f32, max_force_limit: f32, min_torque_limit: f32, max_torque_limit: f32 }
+struct JPHObjectLayerFilterProcs { should_collide: fn(*, u32) -> bool }
+struct JPHPhysicsSettings { max_in_flight_body_pairs: i32, step_listeners_batch_size: i32, step_listener_batches_per_job: i32, baumgarte: f32, speculative_contact_distance: f32, penetration_slop: f32, linear_cast_threshold: f32, linear_cast_max_penetration: f32, manifold_tolerance: f32, max_penetration_distance: f32, body_pair_cache_max_delta_position_sq: f32, body_pair_cache_cos_max_delta_rotation_div2: f32, contact_normal_cos_max_delta_rotation: f32, contact_point_preserve_lambda_max_dist_sq: f32, num_velocity_steps: u32, num_position_steps: u32, min_velocity_for_restitution: f32, time_before_sleep: f32, point_velocity_sleep_threshold: f32, constraint_warm_start: bool, use_body_pair_contact_cache: bool, use_manifold_reduction: bool, use_large_island_splitter: bool, allow_sleeping: bool, check_active_edges: bool }
+struct JPHPhysicsStepListenerContext { delta_time: f32, is_first_step: u32, is_last_step: u32, physics_system: JPHPhysicsSystem }
+struct JPHPhysicsStepListenerProcs { on_step: fn(*, *) }
+struct JPHPhysicsSystemSettings { max_bodies: u32, num_body_mutexes: u32, max_body_pairs: u32, max_contact_constraints: u32, _padding: u32, broad_phase_layer_interface: JPHBroadPhaseLayerInterface, object_layer_pair_filter: JPHObjectLayerPairFilter, object_vs_broad_phase_layer_filter: JPHObjectVsBroadPhaseLayerFilter }
+struct JPHPlane { normal: JPHVec3, distance: f32 }
+struct JPHPoint { x: f32, y: f32 }
+struct JPHPointConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, point1: JPHVec3, point2: JPHVec3 }
+struct JPHQuat { x: f32, y: f32, z: f32, w: f32 }
+struct JPHRayCastResult { body_id: u32, fraction: f32, sub_shape_id2: u32 }
+struct JPHRayCastSettings { back_face_mode_triangles: JPHBackFaceMode, back_face_mode_convex: JPHBackFaceMode, treat_convex_as_solid: bool }
+struct JPHShapeCastResult { contact_point_on1: JPHVec3, contact_point_on2: JPHVec3, penetration_axis: JPHVec3, penetration_depth: f32, sub_shape_id1: u32, sub_shape_id2: u32, body_id2: u32, fraction: f32, is_back_face_hit: bool }
+struct JPHShapeCastSettings { base: JPHCollideSettingsBase, back_face_mode_triangles: JPHBackFaceMode, back_face_mode_convex: JPHBackFaceMode, use_shrunken_shape_and_convex_radius: bool, return_deepest_point: bool }
+struct JPHShapeFilterProcs { should_collide: fn(*, JPHShape, *) -> bool, should_collide2: fn(*, JPHShape, *, JPHShape, *) -> bool }
+struct JPHSimShapeFilterProcs { should_collide: fn(*, JPHBody, JPHShape, *, JPHBody, JPHShape, *) -> bool }
+struct JPHSkeletonJoint { name: cstr, parent_name: cstr, parent_joint_index: i32 }
+struct JPHSliderConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, auto_detect_point: bool, point1: JPHVec3, slider_axis1: JPHVec3, normal_axis1: JPHVec3, point2: JPHVec3, slider_axis2: JPHVec3, normal_axis2: JPHVec3, limits_min: f32, limits_max: f32, limits_spring_settings: JPHSpringSettings, max_friction_force: f32, motor_settings: JPHMotorSettings }
+struct JPHSoftBodyContactListenerProcs { on_soft_body_contact_validate: fn(*, JPHBody, JPHBody, *) -> JPHSoftBodyValidateResult, on_soft_body_contact_added: fn(*, JPHBody, JPHSoftBodyManifold) }
+struct JPHSoftBodyContactSettings { inv_mass_scale1: f32, inv_mass_scale2: f32, inv_inertia_scale2: f32, is_sensor: bool }
+struct JPHSoftBodyVertex { previous_position: JPHVec3, position: JPHVec3, velocity: JPHVec3, collision_plane: JPHPlane, colliding_shape_index: i32, has_contact: bool, largest_penetration: f32, inv_mass: f32 }
+struct JPHSoftBodyVertexAttributes { compliance: f32, shear_compliance: f32, bend_compliance: f32, lra_type: JPHSoftBodyLRAType, lra_max_distance_multiplier: f32 }
+struct JPHSoftDihedralBend { vertex1: u32, vertex2: u32, vertex3: u32, vertex4: u32, compliance: f32, initial_angle: f32 }
+struct JPHSoftEdge { vertex1: u32, vertex2: u32, rest_length: f32, compliance: f32 }
+struct JPHSoftFace { vertex1: u32, vertex2: u32, vertex3: u32, material_index: u32 }
+struct JPHSoftLRA { vertex1: u32, vertex2: u32, max_distance: f32 }
+struct JPHSoftRodBendTwist { rod1: u32, rod2: u32, compliance: f32, omega0: JPHQuat }
+struct JPHSoftRodStretchShear { vertex1: u32, vertex2: u32, length: f32, inv_mass: f32, compliance: f32, bishop: JPHQuat }
+struct JPHSoftSkinWeight { inv_bind_index: u32, weight: f32 }
+struct JPHSoftVertex { position: JPHVec3, velocity: JPHVec3, inv_mass: f32 }
+struct JPHSoftVolume { vertex1: u32, vertex2: u32, vertex3: u32, vertex4: u32, six_rest_volume: f32, compliance: f32 }
+struct JPHSpringSettings { mode: JPHSpringMode, frequency_or_stiffness: f32, damping: f32 }
+struct JPHSubShapeIDPair { body1id: u32, sub_shape_id1: u32, body2id: u32, sub_shape_id2: u32 }
+struct JPHSwingTwistConstraintSettings { base: JPHConstraintSettings, space: JPHConstraintSpace, position1: JPHVec3, twist_axis1: JPHVec3, plane_axis1: JPHVec3, position2: JPHVec3, twist_axis2: JPHVec3, plane_axis2: JPHVec3, swing_type: JPHSwingType, normal_half_cone_angle: f32, plane_half_cone_angle: f32, twist_min_angle: f32, twist_max_angle: f32, max_friction_torque: f32, swing_motor_settings: JPHMotorSettings, twist_motor_settings: JPHMotorSettings }
+struct JPHTriangle { v1: JPHVec3, v2: JPHVec3, v3: JPHVec3, material_index: u32 }
+struct JPHVec3 { x: f32, y: f32, z: f32 }
+struct JPHVec4 { x: f32, y: f32, z: f32, w: f32 }
+struct JPHVehicleAntiRollBar { left_wheel: i32, right_wheel: i32, stiffness: f32 }
+struct JPHVehicleConstraintSettings { base: JPHConstraintSettings, up: JPHVec3, forward: JPHVec3, max_pitch_roll_angle: f32, wheels_count: u32, wheels: *, anti_roll_bars_count: u32, anti_roll_bars: *, controller: JPHVehicleControllerSettings }
+struct JPHVehicleDifferentialSettings { left_wheel: i32, right_wheel: i32, differential_ratio: f32, left_right_split: f32, limited_slip_ratio: f32, engine_torque_ratio: f32 }
+struct JPHVehicleEngineSettings { max_torque: f32, min_rpm: f32, max_rpm: f32, normalized_torque: JPHLinearCurve, inertia: f32, angular_damping: f32 }
+struct JPHVehicleTrackSettings { driven_wheel: u32, wheels: *, wheels_count: u32, inertia: f32, angular_damping: f32, max_brake_torque: f32, differential_ratio: f32 }
+struct JobSystemThreadPoolConfig { max_jobs: u32, max_barriers: u32, num_threads: i32 }
+struct JoltExtContact { point: JPHVec3, normal: JPHVec3, depth: f32, body: u32 }
+struct JoltExtHinge { point1: JPHVec3, hinge_axis1: JPHVec3, normal_axis1: JPHVec3, point2: JPHVec3, hinge_axis2: JPHVec3, normal_axis2: JPHVec3, limits_min: f32, limits_max: f32, max_friction_torque: f32 }
+struct JoltExtHit { fraction: f32, point: JPHVec3, normal: JPHVec3, body: u32 }
+const JOLT_C_H_: i32 = 1
+const JPH_DEFAULT_COLLISION_TOLERANCE: f32 = 0.0001
+const JPH_DEFAULT_PENETRATION_TOLERANCE: f32 = 0.0001
+const JPH_DEFAULT_CONVEX_RADIUS: f32 = 0.05
+const JPH_CAPSULE_PROJECTION_SLOP: f32 = 0.02
+const JPH_MAX_PHYSICS_JOBS: i32 = 2048
+const JPH_MAX_PHYSICS_BARRIERS: i32 = 8
+const JPH_INVALID_COLLISION_GROUP_ID: u32 = 4294967295
+const JPH_INVALID_COLLISION_SUBGROUP_ID: u32 = 4294967295
+const JPH_M_PI: f32 = 3.1415927
+const JOLT_EXT_H_: i32 = 1
+type JPHPhysicsUpdateError = distinct i32
+impl JPHPhysicsUpdateError {
+    const JPHPhysicsUpdateErrorNone: JPHPhysicsUpdateError = 0
+    const JPHPhysicsUpdateErrorManifoldCacheFull: JPHPhysicsUpdateError = 1
+    const JPHPhysicsUpdateErrorBodyPairCacheFull: JPHPhysicsUpdateError = 2
+    const JPHPhysicsUpdateErrorContactConstraintsFull: JPHPhysicsUpdateError = 4
+    const JPHPhysicsUpdateErrorCount: JPHPhysicsUpdateError = 5
+    const JPHPhysicsUpdateErrorForce32: JPHPhysicsUpdateError = 2147483647
+}
+type JPHBodyType = distinct i32
+impl JPHBodyType {
+    const JPHBodyTypeRigid: JPHBodyType = 0
+    const JPHBodyTypeSoft: JPHBodyType = 1
+    const JPHBodyTypeCount: JPHBodyType = 2
+    const JPHBodyTypeForce32: JPHBodyType = 2147483647
+}
+type JPHMotionType = distinct i32
+impl JPHMotionType {
+    const JPHMotionTypeStatic: JPHMotionType = 0
+    const JPHMotionTypeKinematic: JPHMotionType = 1
+    const JPHMotionTypeDynamic: JPHMotionType = 2
+    const JPHMotionTypeCount: JPHMotionType = 3
+    const JPHMotionTypeForce32: JPHMotionType = 2147483647
+}
+type JPHActivation = distinct i32
+impl JPHActivation {
+    const JPHActivationActivate: JPHActivation = 0
+    const JPHActivationDontActivate: JPHActivation = 1
+    const JPHActivationCount: JPHActivation = 2
+    const JPHActivationForce32: JPHActivation = 2147483647
+}
+type JPHValidateResult = distinct i32
+impl JPHValidateResult {
+    const JPHValidateResultAcceptAllContactsForThisBodyPair: JPHValidateResult = 0
+    const JPHValidateResultAcceptContact: JPHValidateResult = 1
+    const JPHValidateResultRejectContact: JPHValidateResult = 2
+    const JPHValidateResultRejectAllContactsForThisBodyPair: JPHValidateResult = 3
+    const JPHValidateResultCount: JPHValidateResult = 4
+    const JPHValidateResultForce32: JPHValidateResult = 2147483647
+}
+type JPHShapeType = distinct i32
+impl JPHShapeType {
+    const JPHShapeTypeConvex: JPHShapeType = 0
+    const JPHShapeTypeCompound: JPHShapeType = 1
+    const JPHShapeTypeDecorated: JPHShapeType = 2
+    const JPHShapeTypeMesh: JPHShapeType = 3
+    const JPHShapeTypeHeightField: JPHShapeType = 4
+    const JPHShapeTypeSoftBody: JPHShapeType = 5
+    const JPHShapeTypeUser1: JPHShapeType = 6
+    const JPHShapeTypeUser2: JPHShapeType = 7
+    const JPHShapeTypeUser3: JPHShapeType = 8
+    const JPHShapeTypeUser4: JPHShapeType = 9
+    const JPHShapeTypeCount: JPHShapeType = 10
+    const JPHShapeTypeForce32: JPHShapeType = 2147483647
+}
+type JPHShapeSubType = distinct i32
+impl JPHShapeSubType {
+    const JPHShapeSubTypeSphere: JPHShapeSubType = 0
+    const JPHShapeSubTypeBox: JPHShapeSubType = 1
+    const JPHShapeSubTypeTriangle: JPHShapeSubType = 2
+    const JPHShapeSubTypeCapsule: JPHShapeSubType = 3
+    const JPHShapeSubTypeTaperedCapsule: JPHShapeSubType = 4
+    const JPHShapeSubTypeCylinder: JPHShapeSubType = 5
+    const JPHShapeSubTypeConvexHull: JPHShapeSubType = 6
+    const JPHShapeSubTypeStaticCompound: JPHShapeSubType = 7
+    const JPHShapeSubTypeMutableCompound: JPHShapeSubType = 8
+    const JPHShapeSubTypeRotatedTranslated: JPHShapeSubType = 9
+    const JPHShapeSubTypeScaled: JPHShapeSubType = 10
+    const JPHShapeSubTypeOffsetCenterOfMass: JPHShapeSubType = 11
+    const JPHShapeSubTypeMesh: JPHShapeSubType = 12
+    const JPHShapeSubTypeHeightField: JPHShapeSubType = 13
+    const JPHShapeSubTypeSoftBody: JPHShapeSubType = 14
+    const JPHShapeSubTypeCount: JPHShapeSubType = 15
+    const JPHShapeSubTypeForce32: JPHShapeSubType = 2147483647
+}
+type JPHConstraintType = distinct i32
+impl JPHConstraintType {
+    const JPHConstraintTypeConstraint: JPHConstraintType = 0
+    const JPHConstraintTypeTwoBodyConstraint: JPHConstraintType = 1
+    const JPHConstraintTypeCount: JPHConstraintType = 2
+    const JPHConstraintTypeForce32: JPHConstraintType = 2147483647
+}
+type JPHConstraintSubType = distinct i32
+impl JPHConstraintSubType {
+    const JPHConstraintSubTypeFixed: JPHConstraintSubType = 0
+    const JPHConstraintSubTypePoint: JPHConstraintSubType = 1
+    const JPHConstraintSubTypeHinge: JPHConstraintSubType = 2
+    const JPHConstraintSubTypeSlider: JPHConstraintSubType = 3
+    const JPHConstraintSubTypeDistance: JPHConstraintSubType = 4
+    const JPHConstraintSubTypeCone: JPHConstraintSubType = 5
+    const JPHConstraintSubTypeSwingTwist: JPHConstraintSubType = 6
+    const JPHConstraintSubTypeSixDOF: JPHConstraintSubType = 7
+    const JPHConstraintSubTypePath: JPHConstraintSubType = 8
+    const JPHConstraintSubTypeVehicle: JPHConstraintSubType = 9
+    const JPHConstraintSubTypeRackAndPinion: JPHConstraintSubType = 10
+    const JPHConstraintSubTypeGear: JPHConstraintSubType = 11
+    const JPHConstraintSubTypePulley: JPHConstraintSubType = 12
+    const JPHConstraintSubTypeUser1: JPHConstraintSubType = 13
+    const JPHConstraintSubTypeUser2: JPHConstraintSubType = 14
+    const JPHConstraintSubTypeUser3: JPHConstraintSubType = 15
+    const JPHConstraintSubTypeUser4: JPHConstraintSubType = 16
+    const JPHConstraintSubTypeCount: JPHConstraintSubType = 17
+    const JPHConstraintSubTypeForce32: JPHConstraintSubType = 2147483647
+}
+type JPHConstraintSpace = distinct i32
+impl JPHConstraintSpace {
+    const JPHConstraintSpaceLocalToBodyCOM: JPHConstraintSpace = 0
+    const JPHConstraintSpaceWorldSpace: JPHConstraintSpace = 1
+    const JPHConstraintSpaceCount: JPHConstraintSpace = 2
+    const JPHConstraintSpaceForce32: JPHConstraintSpace = 2147483647
+}
+type JPHMotionQuality = distinct i32
+impl JPHMotionQuality {
+    const JPHMotionQualityDiscrete: JPHMotionQuality = 0
+    const JPHMotionQualityLinearCast: JPHMotionQuality = 1
+    const JPHMotionQualityCount: JPHMotionQuality = 2
+    const JPHMotionQualityForce32: JPHMotionQuality = 2147483647
+}
+type JPHOverrideMassProperties = distinct i32
+impl JPHOverrideMassProperties {
+    const JPHOverrideMassPropertiesCalculateMassAndInertia: JPHOverrideMassProperties = 0
+    const JPHOverrideMassPropertiesCalculateInertia: JPHOverrideMassProperties = 1
+    const JPHOverrideMassPropertiesMassAndInertiaProvided: JPHOverrideMassProperties = 2
+    const JPHJPHOverrideMassPropertiesCount: JPHOverrideMassProperties = 3
+    const JPHJPHOverrideMassPropertiesForce32: JPHOverrideMassProperties = 2147483647
+}
+type JPHAllowedDOFs = distinct i32
+impl JPHAllowedDOFs {
+    const JPHAllowedDOFsAll: JPHAllowedDOFs = 63
+    const JPHAllowedDOFsTranslationX: JPHAllowedDOFs = 1
+    const JPHAllowedDOFsTranslationY: JPHAllowedDOFs = 2
+    const JPHAllowedDOFsTranslationZ: JPHAllowedDOFs = 4
+    const JPHAllowedDOFsRotationX: JPHAllowedDOFs = 8
+    const JPHAllowedDOFsRotationY: JPHAllowedDOFs = 16
+    const JPHAllowedDOFsRotationZ: JPHAllowedDOFs = 32
+    const JPHAllowedDOFsPlane2D: JPHAllowedDOFs = 35
+    const JPHAllowedDOFsCount: JPHAllowedDOFs = 36
+    const JPHAllowedDOFsForce32: JPHAllowedDOFs = 2147483647
+}
+type JPHGroundState = distinct i32
+impl JPHGroundState {
+    const JPHGroundStateOnGround: JPHGroundState = 0
+    const JPHGroundStateOnSteepGround: JPHGroundState = 1
+    const JPHGroundStateNotSupported: JPHGroundState = 2
+    const JPHGroundStateInAir: JPHGroundState = 3
+    const JPHGroundStateCount: JPHGroundState = 4
+    const JPHGroundStateForce32: JPHGroundState = 2147483647
+}
+type JPHBackFaceMode = distinct i32
+impl JPHBackFaceMode {
+    const JPHBackFaceModeIgnoreBackFaces: JPHBackFaceMode = 0
+    const JPHBackFaceModeCollideWithBackFaces: JPHBackFaceMode = 1
+    const JPHBackFaceModeCount: JPHBackFaceMode = 2
+    const JPHBackFaceModeForce32: JPHBackFaceMode = 2147483647
+}
+type JPHActiveEdgeMode = distinct i32
+impl JPHActiveEdgeMode {
+    const JPHActiveEdgeModeCollideOnlyWithActive: JPHActiveEdgeMode = 0
+    const JPHActiveEdgeModeCollideWithAll: JPHActiveEdgeMode = 1
+    const JPHActiveEdgeModeCount: JPHActiveEdgeMode = 2
+    const JPHActiveEdgeModeForce32: JPHActiveEdgeMode = 2147483647
+}
+type JPHCollectFacesMode = distinct i32
+impl JPHCollectFacesMode {
+    const JPHCollectFacesModeCollectFaces: JPHCollectFacesMode = 0
+    const JPHCollectFacesModeNoFaces: JPHCollectFacesMode = 1
+    const JPHCollectFacesModeCount: JPHCollectFacesMode = 2
+    const JPHCollectFacesModeForce32: JPHCollectFacesMode = 2147483647
+}
+type JPHMotorState = distinct i32
+impl JPHMotorState {
+    const JPHMotorStateOff: JPHMotorState = 0
+    const JPHMotorStateVelocity: JPHMotorState = 1
+    const JPHMotorStatePosition: JPHMotorState = 2
+    const JPHMotorStateCount: JPHMotorState = 3
+    const JPHMotorStateForce32: JPHMotorState = 2147483647
+}
+type JPHCollisionCollectorType = distinct i32
+impl JPHCollisionCollectorType {
+    const JPHCollisionCollectorTypeAllHit: JPHCollisionCollectorType = 0
+    const JPHCollisionCollectorTypeAllHitSorted: JPHCollisionCollectorType = 1
+    const JPHCollisionCollectorTypeClosestHit: JPHCollisionCollectorType = 2
+    const JPHCollisionCollectorTypeAnyHit: JPHCollisionCollectorType = 3
+    const JPHCollisionCollectorTypeCount: JPHCollisionCollectorType = 4
+    const JPHCollisionCollectorTypeForce32: JPHCollisionCollectorType = 2147483647
+}
+type JPHSwingType = distinct i32
+impl JPHSwingType {
+    const JPHSwingTypeCone: JPHSwingType = 0
+    const JPHSwingTypePyramid: JPHSwingType = 1
+    const JPHSwingTypeCount: JPHSwingType = 2
+    const JPHSwingTypeForce32: JPHSwingType = 2147483647
+}
+type JPHSixDOFConstraintAxis = distinct i32
+impl JPHSixDOFConstraintAxis {
+    const JPHSixDOFConstraintAxisTranslationX: JPHSixDOFConstraintAxis = 0
+    const JPHSixDOFConstraintAxisTranslationY: JPHSixDOFConstraintAxis = 1
+    const JPHSixDOFConstraintAxisTranslationZ: JPHSixDOFConstraintAxis = 2
+    const JPHSixDOFConstraintAxisRotationX: JPHSixDOFConstraintAxis = 3
+    const JPHSixDOFConstraintAxisRotationY: JPHSixDOFConstraintAxis = 4
+    const JPHSixDOFConstraintAxisRotationZ: JPHSixDOFConstraintAxis = 5
+    const JPHSixDOFConstraintAxisNum: JPHSixDOFConstraintAxis = 6
+    const JPHSixDOFConstraintAxisNumTranslation: JPHSixDOFConstraintAxis = 3
+    const JPHSixDOFConstraintAxisForce32: JPHSixDOFConstraintAxis = 2147483647
+}
+type JPHSpringMode = distinct i32
+impl JPHSpringMode {
+    const JPHSpringModeFrequencyAndDamping: JPHSpringMode = 0
+    const JPHSpringModeStiffnessAndDamping: JPHSpringMode = 1
+    const JPHSpringModeCount: JPHSpringMode = 2
+    const JPHSpringModeForce32: JPHSpringMode = 2147483647
+}
+type JPHBodyManagerShapeColor = distinct i32
+impl JPHBodyManagerShapeColor {
+    const JPHBodyManagerShapeColorInstanceColor: JPHBodyManagerShapeColor = 0
+    const JPHBodyManagerShapeColorShapeTypeColor: JPHBodyManagerShapeColor = 1
+    const JPHBodyManagerShapeColorMotionTypeColor: JPHBodyManagerShapeColor = 2
+    const JPHBodyManagerShapeColorSleepColor: JPHBodyManagerShapeColor = 3
+    const JPHBodyManagerShapeColorIslandColor: JPHBodyManagerShapeColor = 4
+    const JPHBodyManagerShapeColorMaterialColor: JPHBodyManagerShapeColor = 5
+    const JPHBodyManagerShapeColorCount: JPHBodyManagerShapeColor = 6
+    const JPHBodyManagerShapeColorForce32: JPHBodyManagerShapeColor = 2147483647
+}
+type JPHDebugRendererCastShadow = distinct i32
+impl JPHDebugRendererCastShadow {
+    const JPHDebugRendererCastShadowOn: JPHDebugRendererCastShadow = 0
+    const JPHDebugRendererCastShadowOff: JPHDebugRendererCastShadow = 1
+    const JPHDebugRendererCastShadowCount: JPHDebugRendererCastShadow = 2
+    const JPHDebugRendererCastShadowForce32: JPHDebugRendererCastShadow = 2147483647
+}
+type JPHDebugRendererDrawMode = distinct i32
+impl JPHDebugRendererDrawMode {
+    const JPHDebugRendererDrawModeSolid: JPHDebugRendererDrawMode = 0
+    const JPHDebugRendererDrawModeWireframe: JPHDebugRendererDrawMode = 1
+    const JPHDebugRendererDrawModeCount: JPHDebugRendererDrawMode = 2
+    const JPHDebugRendererDrawModeForce32: JPHDebugRendererDrawMode = 2147483647
+}
+type JPHMeshShapeBuildQuality = distinct i32
+impl JPHMeshShapeBuildQuality {
+    const JPHMeshShapeBuildQualityFavorRuntimePerformance: JPHMeshShapeBuildQuality = 0
+    const JPHMeshShapeBuildQualityFavorBuildSpeed: JPHMeshShapeBuildQuality = 1
+    const JPHMeshShapeBuildQualityCount: JPHMeshShapeBuildQuality = 2
+    const JPHMeshShapeBuildQualityForce32: JPHMeshShapeBuildQuality = 2147483647
+}
+type JPHTransmissionMode = distinct i32
+impl JPHTransmissionMode {
+    const JPHTransmissionModeAuto: JPHTransmissionMode = 0
+    const JPHTransmissionModeManual: JPHTransmissionMode = 1
+    const JPHTransmissionModeCount: JPHTransmissionMode = 2
+    const JPHTransmissionModeForce32: JPHTransmissionMode = 2147483647
+}
+type JPHSoftBodyConstraintColor = distinct i32
+impl JPHSoftBodyConstraintColor {
+    const JPHSoftBodyConstraintColorConstraintType: JPHSoftBodyConstraintColor = 0
+    const JPHSoftBodyConstraintColorConstraintGroup: JPHSoftBodyConstraintColor = 1
+    const JPHSoftBodyConstraintColorConstraintOrder: JPHSoftBodyConstraintColor = 2
+    const JPHSoftBodyConstraintColorCount: JPHSoftBodyConstraintColor = 3
+    const JPHSoftBodyConstraintColorForce32: JPHSoftBodyConstraintColor = 2147483647
+}
+type JPHTrackSide = distinct i32
+impl JPHTrackSide {
+    const Left: JPHTrackSide = 0
+    const Right: JPHTrackSide = 1
+}
+type JPHSoftBodyValidateResult = distinct i32
+impl JPHSoftBodyValidateResult {
+    const JPHSoftBodyValidateResultAcceptContact: JPHSoftBodyValidateResult = 0
+    const JPHSoftBodyValidateResultRejectContact: JPHSoftBodyValidateResult = 1
+    const JPHSoftBodyValidateResultCount: JPHSoftBodyValidateResult = 2
+    const JPHSoftBodyValidateResultForce32: JPHSoftBodyValidateResult = 2147483647
+}
+type JPHSoftBodyBendType = distinct i32
+impl JPHSoftBodyBendType {
+    const None: JPHSoftBodyBendType = 0
+    const Distance: JPHSoftBodyBendType = 1
+    const Dihedral: JPHSoftBodyBendType = 2
+}
+type JPHSoftBodyLRAType = distinct i32
+impl JPHSoftBodyLRAType {
+    const None: JPHSoftBodyLRAType = 0
+    const EuclideanDistance: JPHSoftBodyLRAType = 1
+    const GeodesicDistance: JPHSoftBodyLRAType = 2
+}
+struct JPHBody
+struct JPHBodyActivationListener
+struct JPHBodyCreationSettings
+struct JPHBodyDrawFilter
+struct JPHBodyFilter
+struct JPHBodyInterface
+struct JPHBodyLockInterface
+struct JPHBodyLockMultiRead
+struct JPHBodyLockMultiWrite
+struct JPHBoxShape
+struct JPHBoxShapeSettings
+struct JPHBroadPhaseLayerFilter
+struct JPHBroadPhaseLayerInterface
+struct JPHBroadPhaseQuery
+struct JPHCapsuleShape
+struct JPHCapsuleShapeSettings
+struct JPHCharacter
+struct JPHCharacterBase
+struct JPHCharacterContactListener
+struct JPHCharacterVirtual
+struct JPHCharacterVsCharacterCollision
+struct JPHCompoundShape
+struct JPHCompoundShapeSettings
+struct JPHConeConstraint
+struct JPHConstraint
+struct JPHContactListener
+struct JPHContactManifold
+struct JPHConvexHullShape
+struct JPHConvexHullShapeSettings
+struct JPHConvexShape
+struct JPHConvexShapeSettings
+struct JPHCylinderShape
+struct JPHCylinderShapeSettings
+struct JPHDebugRenderer
+struct JPHDecoratedShape
+struct JPHDistanceConstraint
+struct JPHEmptyShape
+struct JPHEmptyShapeSettings
+struct JPHFixedConstraint
+struct JPHGearConstraint
+struct JPHGroupFilter
+struct JPHGroupFilterTable
+struct JPHHeightFieldShape
+struct JPHHeightFieldShapeSettings
+struct JPHHingeConstraint
+struct JPHJobSystem
+struct JPHLinearCurve
+struct JPHMeshShape
+struct JPHMeshShapeSettings
+struct JPHMotionProperties
+struct JPHMotorcycleController
+struct JPHMotorcycleControllerSettings
+struct JPHMutableCompoundShape
+struct JPHMutableCompoundShapeSettings
+struct JPHNarrowPhaseQuery
+struct JPHObjectLayerFilter
+struct JPHObjectLayerPairFilter
+struct JPHObjectVsBroadPhaseLayerFilter
+struct JPHOffsetCenterOfMassShape
+struct JPHOffsetCenterOfMassShapeSettings
+struct JPHPhysicsMaterial
+struct JPHPhysicsStepListener
+struct JPHPhysicsSystem
+struct JPHPlaneShape
+struct JPHPlaneShapeSettings
+struct JPHPointConstraint
+struct JPHRagdoll
+struct JPHRagdollSettings
+struct JPHRotatedTranslatedShape
+struct JPHRotatedTranslatedShapeSettings
+struct JPHScaledShape
+struct JPHScaledShapeSettings
+struct JPHShape
+struct JPHShapeFilter
+struct JPHShapeSettings
+struct JPHSharedMutex
+struct JPHSimShapeFilter
+struct JPHSixDOFConstraint
+struct JPHSkeletalAnimation
+struct JPHSkeleton
+struct JPHSkeletonMapper
+struct JPHSkeletonPose
+struct JPHSliderConstraint
+struct JPHSoftBodyContactListener
+struct JPHSoftBodyCreationSettings
+struct JPHSoftBodyManifold
+struct JPHSoftBodyMotionProperties
+struct JPHSoftBodySharedSettings
+struct JPHSphereShape
+struct JPHSphereShapeSettings
+struct JPHStaticCompoundShape
+struct JPHStaticCompoundShapeSettings
+struct JPHSwingTwistConstraint
+struct JPHTaperedCapsuleShape
+struct JPHTaperedCapsuleShapeSettings
+struct JPHTaperedCylinderShape
+struct JPHTaperedCylinderShapeSettings
+struct JPHTempAllocator
+struct JPHTrackedVehicleController
+struct JPHTrackedVehicleControllerSettings
+struct JPHTriangleShape
+struct JPHTriangleShapeSettings
+struct JPHTwoBodyConstraint
+struct JPHVehicleCollisionTester
+struct JPHVehicleCollisionTesterCastCylinder
+struct JPHVehicleCollisionTesterCastSphere
+struct JPHVehicleCollisionTesterRay
+struct JPHVehicleConstraint
+struct JPHVehicleController
+struct JPHVehicleControllerSettings
+struct JPHVehicleEngine
+struct JPHVehicleTrack
+struct JPHVehicleTransmission
+struct JPHVehicleTransmissionSettings
+struct JPHWheel
+struct JPHWheelSettings
+struct JPHWheelSettingsTV
+struct JPHWheelSettingsWV
+struct JPHWheelTV
+struct JPHWheelWV
+struct JPHWheeledVehicleController
+struct JPHWheeledVehicleControllerSettings
