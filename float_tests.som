@@ -1,0 +1,55 @@
+@const DOWN: Vec3 = vec3(0.0, -9.81, 0.0)
+
+/// Where a box half as big as `half`, of `density`, ends up after `seconds` in water at 0 that goes `speed`, if it's let go as `at` has it.
+fn floated(half: Vec3, density: f32, at: Transform, speed: Vec3, seconds: f32) -> Transform {
+    let mut world = JoltWorld::with_threads(0)
+    let box = Floats { half, mass: 8.0 * half.x * half.y * half.z * density, gravity: DOWN }
+    let body = world.add_dynamic(Cuboid(half), at, box.mass)
+    for _ in 0..(seconds * 120.0) as usize {
+        let mut water = [Water::still(vec3(0.0, 0.0, 0.0)); FLOAT_CELLS]
+        for i in 0..FLOAT_CELLS { water[i].speed = speed }
+        world.float(body, &box, &water, 1.0 / 120.0)
+        world.step(1.0 / 120.0)
+    }
+    world.transform_of(body)
+}
+
+@test
+fn what_is_half_as_heavy_as_water_floats_half_in_it_and_rights_itself() {
+    let tilted = Transform::new(vec3(0.0, 1.0, 0.0), Quat::rotation_x(0.6))
+    let at = floated(vec3(2.0, 0.2, 1.5), SEA_WATER * 0.5, tilted, vec3(0.0, 0.0, 0.0), 15.0)
+    assert(at.position.y.abs() < 0.01, "its middle is at {at.position.y}")
+    assert(at.rotation.rotate(vec3(0.0, 1.0, 0.0)).y > 0.999)
+}
+
+@test
+fn the_lighter_it_is_the_higher_it_floats_and_a_stone_sinks() {
+    let still = vec3(0.0, 0.0, 0.0)
+    let start = Transform::at(vec3(0.0, 0.0, 0.0))
+    let light = floated(vec3(1.0, 0.25, 1.0), SEA_WATER * 0.2, start, still, 10.0).position.y
+    assert((light - 0.15).abs() < 0.01, "a fifth of it is under: {light}")
+    assert(floated(vec3(0.5, 0.5, 0.5), 2500.0, start, still, 3.0).position.y < -3.0)
+}
+
+@test
+fn a_river_takes_it_along() {
+    let start = Transform::at(vec3(0.0, 0.0, 0.0))
+    let at = floated(vec3(1.0, 0.25, 1.0), 500.0, start, vec3(2.0, 0.0, 0.0), 10.0)
+    assert(at.position.x > 14.0 && at.position.x < 20.0, "{at.position.x} m on")
+}
+
+@test
+fn it_lies_on_a_slope_of_the_water() {
+    let mut world = JoltWorld::with_threads(0)
+    let raft = Floats { half: vec3(2.0, 0.2, 1.5), mass: 1200.0, gravity: DOWN }
+    let body = world.add_dynamic(Cuboid(raft.half), Transform::at(vec3(0.0, 0.0, 0.0)), raft.mass)
+    for _ in 0..1200 {
+        let mut water = [Water::still(vec3(0.0, 0.0, 0.0)); FLOAT_CELLS]
+        let places = raft.cells(world.transform_of(body))
+        for i in 0..FLOAT_CELLS { water[i].surface = vec3(places[i].x, places[i].x * 0.2, places[i].z) }
+        world.float(body, &raft, &water, 1.0 / 120.0)
+        world.step(1.0 / 120.0)
+    }
+    let along = world.transform_of(body).rotation.rotate(vec3(1.0, 0.0, 0.0))
+    assert((along.y / along.x - 0.2).abs() < 0.02, "it rises {along.y / along.x}")
+}

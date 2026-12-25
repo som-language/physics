@@ -1,0 +1,105 @@
+//! What water does to a body in it (`JoltWorld::float`): it's cut in cells, each of which is pushed up as far as it's under water and dragged along by how the water there goes. So a raft lies on the slope of a wave, goes up and down with it, and rights
+//! itself, and a crate as heavy as water hangs in it.
+//!
+//! What the water is like is the program's to say, for each cell, so it can be a flat lake, waves or a river:
+//!
+//! ```
+//! let raft = Floats { half: vec3(2.0, 0.2, 1.5), mass: 1200.0, gravity: vec3(0.0, -9.81, 0.0) }
+//! let body = world.add_dynamic(Cuboid(raft.half), at, raft.mass)
+//! // each step:
+//! let lies = world.transform_of(body)
+//! let mut water = [Water::still(vec3(0.0, 0.0, 0.0)); FLOAT_CELLS]
+//! for place, i in raft.cells(lies) { water[i] = Water { surface: over(place), speed: current(place) } }
+//! world.float(body, &raft, &water, 1.0 / 60.0)
+//! ```
+
+/// How much a cubic metre of the sea weighs, kg.
+pub @const SEA_WATER: f32 = 1025.0
+
+/// How many cells a body is cut in, and how many along each side of its two longest axes.
+pub @const FLOAT_CELLS: usize = 9
+@const ALONG: usize = 3
+
+/// The water by a cell: a place on its surface over or under it, m, and how fast it goes, m/s.
+@Copy
+pub struct Water { pub surface: Vec3, pub speed: Vec3 }
+
+impl Water {
+    /// Water that doesn't move, with `surface` anywhere on it.
+    pub fn still(surface: Vec3) -> Water = Water { surface, speed: vec3(0.0, 0.0, 0.0) }
+}
+
+/// Something that floats, as the box it fills.
+@Copy
+pub struct Floats {
+    /// Half of how big it is along each of its own axes, m, and how much it weighs, kg.
+    pub half: Vec3
+    pub mass: f32
+    /// The world's (`World::set_gravity`): the water's surface is across it.
+    pub gravity: Vec3
+    /// How much a cubic metre of what it's in weighs, kg.
+    pub water: f32 = SEA_WATER
+    /// How soon it goes as the water does once it's all under, up and down and along: the share of the difference that goes in a second.
+    pub heaves: f32 = 5.0
+    pub drifts: f32 = 1.2
+}
+
+impl Floats {
+    /// Half of how big a cell is: its thinnest axis isn't cut.
+    fn cell(&self) -> Vec3 {
+        let (half, n) = (.half, ALONG as f32)
+        let least = half.x.min(half.y).min(half.z)
+        if half.y == least { vec3(half.x / n, half.y, half.z / n) } else if half.z == least {
+            vec3(half.x / n, half.y / n, half.z)
+        } else { vec3(half.x, half.y / n, half.z / n) }
+    }
+
+    /// The middle of each cell from the body's, along the body's axes.
+    fn arms(&self) -> [Vec3; FLOAT_CELLS] {
+        let size = .cell()
+        let mut arms = [vec3(0.0, 0.0, 0.0); FLOAT_CELLS]
+        for i in 0..FLOAT_CELLS {
+            let one = (i % ALONG) as f32 * 2.0 - (ALONG - 1) as f32
+            let other = (i / ALONG) as f32 * 2.0 - (ALONG - 1) as f32
+            arms[i] = if size.y == .half.y { vec3(size.x * one, 0.0, size.z * other) } else if size.z == .half.z {
+                vec3(size.x * one, size.y * other, 0.0)
+            } else { vec3(0.0, size.y * one, size.z * other) }
+        }
+        arms
+    }
+
+    /// Where the middle of each cell is when the body's is as `at` has it: where to say what the water is like.
+    pub fn cells(&self, at: Transform) -> [Vec3; FLOAT_CELLS] {
+        let mut places = .arms()
+        for i in 0..FLOAT_CELLS { places[i] = at.position + at.rotation.rotate(places[i]) }
+        places
+    }
+}
+
+impl JoltWorld {
+    /// Has the water push `body`, a box whose middle is its origin, for a step of `dt` seconds, which is to follow: `water` is what each of its cells (`Floats::cells`) is in.
+    pub fn float(&mut self, body: BodyId, floats: &Floats, water: &[Water; FLOAT_CELLS], dt: f32) {
+        let pull = floats.gravity.length
+        return if pull <= 0.0
+        let up = floats.gravity * (-1.0 / pull)
+        let motion = .motion_of(body)
+        let turn = .transform_of(body).rotation
+        // How high a cell is, as it's turned.
+        let size = floats.cell()
+        let tall = 2.0 * Shape::Cuboid(size).reach(turn.inverse.rotate(up))
+        let volume = 8.0 * floats.half.x * floats.half.y * floats.half.z
+        let lift = pull * floats.water * volume / FLOAT_CELLS as f32
+        let mass = floats.mass / FLOAT_CELLS as f32
+        let arms = floats.arms()
+        for i in 0..FLOAT_CELLS {
+            let arm = turn.rotate(arms[i])
+            let at = motion.centre + arm
+            let sunk = ((water[i].surface - at).dot(up) / tall.max(0.0001) + 0.5).clamp(0.0, 1.0)
+            continue if sunk <= 0.0
+            let past = motion.velocity + motion.spin.cross(arm) - water[i].speed
+            let rising = up * past.dot(up)
+            let dragged = rising * floats.heaves + (past - rising) * floats.drifts
+            .push(body, (up * lift - dragged * mass) * (sunk * dt), at)
+        }
+    }
+}
