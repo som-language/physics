@@ -86,7 +86,7 @@ impl JoltWorld {
         let turn = .transform_of(body).rotation
         // How high a cell is, as it's turned.
         let size = floats.cell()
-        let tall = 2.0 * Shape::Cuboid(size).reach(turn.inverse.rotate(up))
+        let tall = 2.0 * Cuboid(size).reach(turn.inverse.rotate(up))
         let volume = 8.0 * floats.half.x * floats.half.y * floats.half.z
         let lift = pull * floats.water * volume / FLOAT_CELLS as f32
         let mass = floats.mass / FLOAT_CELLS as f32
