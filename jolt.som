@@ -347,9 +347,10 @@ impl JoltWorld {
     }
 
     /// Takes a body made by one of the `add_`s out of the world: its id is another's to have from then on. A ragdoll's go with it (`remove_ragdoll`).
-    pub fn remove(&mut self, body: BodyId) {
-        jph_body_interface_remove_and_destroy_body(jph_physics_system_get_body_interface(.system), body.index)
-    }
+    pub fn remove(&mut self, body: BodyId) = jph_body_interface_remove_and_destroy_body(
+        jph_physics_system_get_body_interface(.system)
+        body.index
+    )
 
     fn add_body(&self, shape: JPHShape, at: Transform, motion: JPHMotionType, layer: u32, mass: f32? = none) -> BodyId {
         let position = vec(at.position)
