@@ -79,6 +79,10 @@ void JoltExt_Ragdoll_SetStrength(JPH_Ragdoll* ragdoll, const float* strength, in
 void JoltExt_Ragdoll_SetSolverSteps(JPH_Ragdoll* ragdoll, unsigned int velocity, unsigned int position);
 void JoltExt_Ragdoll_SetMuscles(JPH_Ragdoll* ragdoll, const float* stiffness, const float* damping, const float* limit, int count);
 
+/* How much a body made of `settings` weighs, in kilograms, spread evenly through its shape. joltc's
+ * `JPH_BodyCreationSettings_SetMassPropertiesOverride` takes a struct with a matrix in it. */
+void JoltExt_BodyCreationSettings_SetMass(JPH_BodyCreationSettings* settings, float mass);
+
 /* What Jolt needs set up once for the process before the first physics system, and taken down with the last:
  * joltc's `JPH_RegisterDefaultAllocator`, `JPH_CreateFactory` and `JPH_RegisterTypes`, counted, so that worlds
  * made and dropped one after another (a test's) don't make the factory twice. */

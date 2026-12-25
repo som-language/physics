@@ -267,10 +267,10 @@ impl JoltWorld {
         id
     }
 
-    /// A body that moves, of `shape` at `at`, as heavy as that much of Jolt's default density.
-    pub fn add_dynamic(&mut self, shape: Shape, at: Transform) -> BodyId {
+    /// A body that moves, of `shape` at `at`, that weighs `mass` kilograms (more than 0), spread evenly through it: without one, as much as water would, a tonne for each cubic metre.
+    pub fn add_dynamic(&mut self, shape: Shape, at: Transform, mass: f32? = none) -> BodyId {
         let made = make_shape(shape)
-        let id = .add_body(made, at, JPHMotionType::JPHMotionTypeDynamic, MOVING)
+        let id = .add_body(made, at, JPHMotionType::JPHMotionTypeDynamic, MOVING, mass)
         jph_shape_destroy(made)
         id
     }
@@ -334,10 +334,28 @@ impl JoltWorld {
         vec3_of(&velocity)
     }
 
-    fn add_body(&self, shape: JPHShape, at: Transform, motion: JPHMotionType, layer: u32) -> BodyId {
+    /// Where the body's middle is, how fast that goes, and how fast it turns.
+    pub fn motion_of(&self, body: BodyId) -> Motion {
+        let bodies = jph_physics_system_get_body_interface(.system)
+        let mut centre = JPHVec3 { x: 0.0, y: 0.0, z: 0.0 }
+        let mut velocity = JPHVec3 { x: 0.0, y: 0.0, z: 0.0 }
+        let mut spin = JPHVec3 { x: 0.0, y: 0.0, z: 0.0 }
+        jph_body_interface_get_center_of_mass_position(bodies, body.index, &mut centre)
+        jph_body_interface_get_linear_velocity(bodies, body.index, &mut velocity)
+        jph_body_interface_get_angular_velocity(bodies, body.index, &mut spin)
+        Motion { centre: vec3_of(&centre), velocity: vec3_of(&velocity), spin: vec3_of(&spin) }
+    }
+
+    /// Takes a body made by one of the `add_`s out of the world: its id is another's to have from then on. A ragdoll's go with it (`remove_ragdoll`).
+    pub fn remove(&mut self, body: BodyId) {
+        jph_body_interface_remove_and_destroy_body(jph_physics_system_get_body_interface(.system), body.index)
+    }
+
+    fn add_body(&self, shape: JPHShape, at: Transform, motion: JPHMotionType, layer: u32, mass: f32? = none) -> BodyId {
         let position = vec(at.position)
         let rotation = quat(at.rotation)
         let settings = jph_body_creation_settings_create3(shape, &position, &rotation, motion, layer)
+        if mass { jolt_ext_body_creation_settings_set_mass(settings, mass) }
         let bodies = jph_physics_system_get_body_interface(.system)
         let id = jph_body_interface_create_and_add_body(bodies, settings, JPHActivation::JPHActivationActivate)
         jph_body_creation_settings_destroy(settings)

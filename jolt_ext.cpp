@@ -6,6 +6,7 @@
 
 #include <Jolt/Jolt.h>
 #include <Jolt/Physics/PhysicsSystem.h>
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Body/BodyLock.h>
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/CastResult.h>
@@ -281,6 +282,14 @@ void JoltExt_Ragdoll_SetMuscles(JPH_Ragdoll* handle, const float* stiffness, con
 
 static std::mutex sInitMutex;
 static int sInitCount = 0;
+
+void JoltExt_BodyCreationSettings_SetMass(JPH_BodyCreationSettings* settings, float mass)
+{
+	auto body = reinterpret_cast<BodyCreationSettings*>(settings);
+	// How hard it is to turn is still the shape's to say, for that weight.
+	body->mOverrideMassProperties = EOverrideMassProperties::CalculateInertia;
+	body->mMassPropertiesOverride.mMass = mass;
+}
 
 void JoltExt_Init(void)
 {
