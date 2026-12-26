@@ -105,8 +105,8 @@ struct Closest {
 /// What Jolt calls with each thing a swept shape meets, `context` being the `Closest`: keeps the
 /// closest, and answers how far there is still to look, which is no further than this.
 fn keep_closest(context: *, hit: *) -> f32 {
-    let closest = (context as *Closest).at_mut(0)
-    let met = (hit as *JPHShapeCastResult).at(0)
+    let closest = (context as *Closest).at_mut()
+    let met = (hit as *JPHShapeCastResult).at()
     if !closest.found || met.fraction < closest.fraction {
         closest.found = true
         closest.fraction = met.fraction
@@ -553,7 +553,7 @@ impl World for JoltWorld {
         jph_narrow_phase_query_cast_shape(
             jph_physics_system_get_narrow_phase_query(.system)
             made
-            &placed as *
+            (&placed as * as *JPHMat4).at()
             &reach
             &settings
             &mut base
