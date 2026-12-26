@@ -164,7 +164,7 @@ fn leg_pose(height: f32) -> List<Transform> {
 }
 
 /// The leg `desc` jolt_made in `pose`, none if they have different numbers of bones.
-fn jolt_made<W: World>(world: &mut W, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId? {
+fn jolt_made<W is World>(world: &mut W, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId? {
     return none if pose.len != desc.bones.len
     world.add_ragdoll(desc, pose)
 }
@@ -200,7 +200,7 @@ fn a_limp_ragdoll_drops_onto_the_floor() {
 }
 
 /// How far the shin is turned from the thigh, in radians, the way a ragdoll `id` has them.
-fn knee_angle<W: World>(world: &W, id: RagdollId) -> f32 {
+fn knee_angle<W is World>(world: &W, id: RagdollId) -> f32 {
     let mut read = leg_pose(0.0)
     world.read_pose(id, read.as_slice_mut())
     let thigh = read.get(1) else return 0.0
@@ -210,7 +210,7 @@ fn knee_angle<W: World>(world: &W, id: RagdollId) -> f32 {
 }
 
 /// The leg driven to `pose` (each bone in the world, each hung from the one before) at `strength`, for each of its bones, if there's one for each.
-fn driven<W: World>(world: &mut W, id: RagdollId, pose: &[Transform], strength: f32) {
+fn driven<W is World>(world: &mut W, id: RagdollId, pose: &[Transform], strength: f32) {
     let mut turns: List<Quat> = List::empty()
     let mut each: List<f32> = List::empty()
     for b in 0..pose.len {

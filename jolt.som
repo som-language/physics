@@ -197,11 +197,11 @@ pub struct JoltWorld {
 
 impl JoltWorld {
     /// A world with a thread for each core less one to step on.
-    pub fn new() -> JoltWorld = JoltWorld::with_threads(-1)
+    pub fn new() -> Self = Self::with_threads(-1)
 
     /// A world that steps on `threads` threads besides the caller's: 0 steps on the caller's alone,
     /// -1 is a thread for each core less one.
-    pub fn with_threads(threads: i32) -> JoltWorld {
+    pub fn with_threads(threads: i32) -> Self {
         jolt_ext_init()
 
         let layers = jph_broad_phase_layer_interface_table_create(5, 2)
@@ -249,7 +249,7 @@ impl JoltWorld {
             max_barriers: JPH_MAX_PHYSICS_BARRIERS
             num_threads: threads
         }
-        JoltWorld {
+        Self {
             system
             jobs: jph_job_system_thread_pool_create(&config)
             working: jolt_ext_temp_allocator_create(WORKING_SPACE)
@@ -682,8 +682,8 @@ impl World for JoltWorld {
                 let parent_bone = bones.get(*above) else continue
                 let parent = pose.get(*parent_bone) else continue
                 match bone.joint {
-                    Fixed => JoltWorld::swing_twist(settings, i, at, 0.0, 0.0, 0.0)
-                    SwingTwist { swing, twist_min, twist_max } => JoltWorld::swing_twist(
+                    Fixed => Self::swing_twist(settings, i, at, 0.0, 0.0, 0.0)
+                    SwingTwist { swing, twist_min, twist_max } => Self::swing_twist(
                         settings
                         i
                         at
@@ -700,7 +700,7 @@ impl World for JoltWorld {
                         side_max
                         twist_min
                         twist_max
-                    } => JoltWorld::ball(
+                    } => Self::ball(
                         settings
                         i
                         at

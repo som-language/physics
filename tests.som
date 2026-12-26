@@ -5,13 +5,13 @@
 fn near(a: f32, b: f32) -> bool = (a - b).abs() < 0.001
 
 /// How high the ground is under `at`, for any backend: a ray straight down from it.
-fn ground_below<W: World>(world: &W, at: Vec3) -> f32? {
+fn ground_below<W is World>(world: &W, at: Vec3) -> f32? {
     let hit = world.ray(Ray::new(at, vec3(0.0, -1.0, 0.0), 100.0))?
     hit.point.y
 }
 
 /// How far a sphere of `radius` held at `at` falls before it lands, for any backend.
-fn drop_height<W: World>(world: &W, at: Vec3, radius: f32) -> f32? {
+fn drop_height<W is World>(world: &W, at: Vec3, radius: f32) -> f32? {
     let hit = world.sweep(Sphere(radius), Transform::at(at), vec3(0.0, -100.0, 0.0))?
     hit.fraction * 100.0
 }
@@ -50,13 +50,13 @@ fn pose_at(height: f32) -> List<Transform> {
 }
 
 /// The ragdoll `desc` made in `pose`, or none where they have different numbers of bones.
-fn made<W: World>(world: &mut W, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId? {
+fn made<W is World>(world: &mut W, desc: &RagdollDesc, pose: &[Transform]) -> RagdollId? {
     return none if pose.len != desc.bones.len
     world.add_ragdoll(desc, pose)
 }
 
 /// The thigh turned `angle` radians about x at its joint, driven at `strength` (the root's, which has no joint, too), if there is one for each.
-fn pulled<W: World>(world: &mut W, id: RagdollId, angle: f32, strength: &[f32]) {
+fn pulled<W is World>(world: &mut W, id: RagdollId, angle: f32, strength: &[f32]) {
     let mut turns: List<Quat> = List::empty()
     turns.push(Quat::identity())
     turns.push(Quat::from_axis_angle(vec3(1.0, 0.0, 0.0), angle))
@@ -66,7 +66,7 @@ fn pulled<W: World>(world: &mut W, id: RagdollId, angle: f32, strength: &[f32]) 
 }
 
 /// How far the thigh of `id` is turned from the pelvis, in radians.
-fn thigh_turn<W: World>(world: &W, id: RagdollId) -> f32 {
+fn thigh_turn<W is World>(world: &W, id: RagdollId) -> f32 {
     let mut read = pose_at(0.0)
     world.read_pose(id, read.as_slice_mut())
     let pelvis = read.get(0) else return -1.0
@@ -76,7 +76,7 @@ fn thigh_turn<W: World>(world: &W, id: RagdollId) -> f32 {
 }
 
 /// Where the ragdoll `id` has bone `bone`, as high up as it is; -1000 if it has no such bone.
-fn height_of<W: World>(world: &W, id: RagdollId, bone: usize) -> f32 {
+fn height_of<W is World>(world: &W, id: RagdollId, bone: usize) -> f32 {
     let mut read = pose_at(0.0)
     world.read_pose(id, read.as_slice_mut())
     let t = read.get(bone) else return -1000.0

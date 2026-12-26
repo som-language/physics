@@ -26,7 +26,7 @@ pub struct Water { pub surface: Vec3, pub speed: Vec3 }
 
 impl Water {
     /// Water that doesn't move, with `surface` anywhere on it.
-    pub fn still(surface: Vec3) -> Water = Water { surface, speed: vec3(0.0, 0.0, 0.0) }
+    pub fn still(surface: Vec3) -> Self = Self { surface, speed: vec3(0.0, 0.0, 0.0) }
 }
 
 /// Something that floats, as the box it fills.

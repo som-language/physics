@@ -45,12 +45,7 @@ struct Walker {
 
 impl Walker {
     /// What a character that isn't there is: nowhere, still, in the air.
-    fn gone() -> Walker = Walker {
-        position: vec3(0.0, 0.0, 0.0)
-        velocity: vec3(0.0, 0.0, 0.0)
-        ground: Air
-        alive: false
-    }
+    fn gone() -> Self = Self { position: vec3(0.0, 0.0, 0.0), velocity: vec3(0.0, 0.0, 0.0), ground: Air, alive: false }
 
     fn state(&self) -> CharacterState {
         let standing = .ground == Standing
@@ -82,7 +77,7 @@ pub struct FakeWorld {
 
 impl FakeWorld {
     /// A world with its floor `height` up and nothing else.
-    pub fn flat(height: f32) -> FakeWorld = FakeWorld {
+    pub fn flat(height: f32) -> Self = Self {
         floor: height
         steps: 0
         time: 0.0

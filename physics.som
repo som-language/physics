@@ -6,7 +6,7 @@
 //! ```
 //! use physics
 //!
-//! fn ground_below<W: physics::World>(world: &W, at: Vec3) -> f32? {
+//! fn ground_below<W is physics::World>(world: &W, at: Vec3) -> f32? {
 //!     let hit = world.ray(physics::Ray::new(at, vec3(0.0, -1.0, 0.0), 100.0)) else return none
 //!     hit.point.y
 //! }
@@ -51,7 +51,7 @@ pub struct Ray {
 
 impl Ray {
     /// From `origin` along `dir`, `length` of it.
-    pub fn new(origin: Vec3, dir: Vec3, length: f32) -> Ray = Ray { origin, dir, length }
+    pub fn new(origin: Vec3, dir: Vec3, length: f32) -> Self = Self { origin, dir, length }
 
     /// Where it is `t` along.
     pub fn at(&self, t: f32) -> Vec3 = .origin + .dir * t
@@ -137,7 +137,7 @@ pub struct CharacterDesc {
 
 impl CharacterDesc {
     /// A grown person: 1.8 metres tall and 0.6 wide, 80 kilograms, who stands on slopes of up to 50 degrees and walks up steps of 40 centimetres.
-    pub fn person() -> CharacterDesc = CharacterDesc {
+    pub fn person() -> Self = Self {
         radius: 0.3
         height: 1.8
         mass: 80.0
