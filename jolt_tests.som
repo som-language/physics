@@ -305,12 +305,12 @@ fn a_ragdolls_bones_and_their_bodies_are_each_others() {
     let id = made_leg(&mut world, 2.0) else return
     for bone in 0..3 {
         let body = World::ragdoll_body(&world, id, bone)
-        let found = World::ragdoll_bone(&world, body) else @fail "body of bone {bone} isn't a bone"
+        let found = World::ragdoll_bone(&world, body) else panic("body of bone {bone} isn't a bone")
         assert(found[0].index == id.index && found[1] == bone, "bone {bone} came back as {found[1]}")
     }
     // The floor isn't a bone of anything.
     let hit = World::ray(&world, Ray::new(vec3(10.0, 5.0, 0.0), vec3(0.0, -1.0, 0.0), 20.0))
-        else @fail "no floor under it"
+        else panic("no floor under it")
     assert(World::ragdoll_bone(&world, hit.body) == none, "the floor")
 }
 
@@ -462,7 +462,7 @@ fn foot(world: &mut JoltWorld, height: f32) -> RagdollId {
     let desc = RagdollDesc { bones, hulls: List::empty(), carried: List::empty(), secondary: List::empty() }
     let mut pose: List<Transform> = List::empty()
     pose.push(Transform::at(vec3(0.0, height, 0.0)))
-    jolt_made(world, &desc, pose.as_slice()) else @fail "no foot"
+    jolt_made(world, &desc, pose.as_slice()) else panic("no foot")
 }
 
 @test
@@ -506,7 +506,7 @@ fn a_body_in_the_air_touches_nothing_until_it_is_within_the_margin() {
 @test
 fn a_ragdoll_lying_on_the_floor_touches_it_and_not_itself() {
     let mut world = floor_world()
-    let id = made_leg(&mut world, 1.0) else @fail "no leg"
+    let id = made_leg(&mut world, 1.0) else panic("no leg")
     for _ in 0..240 { world.step(1.0 / 60.0) }
     let mut contacts: List<Contact> = List::empty()
     World::ragdoll_contacts(&world, id, 0.01, &mut contacts)
@@ -520,7 +520,7 @@ fn a_ragdoll_lying_on_the_floor_touches_it_and_not_itself() {
 @test
 fn a_falling_ragdolls_bodies_move_down_as_fast_as_gravity_has_made_them_and_their_middles_are_their_shapes() {
     let mut world = floor_world()
-    let id = made_leg(&mut world, 5.0) else @fail "no leg"
+    let id = made_leg(&mut world, 5.0) else panic("no leg")
     for _ in 0..30 { world.step(1.0 / 60.0) }
     let mut motion: List<Motion> = List::empty()
     for _ in 0..3 {
@@ -536,7 +536,7 @@ fn a_falling_ragdolls_bodies_move_down_as_fast_as_gravity_has_made_them_and_thei
     }
     // The thigh's middle is its capsule's, a quarter metre below its joint.
     let thigh = &motion[1]
-    let joint = pose.get(1) else @fail "no thigh"
+    let joint = pose.get(1) else panic("no thigh")
     assert(jolt_near(joint.position.y - thigh.centre.y, 0.25), "{joint.position.y} {thigh.centre.y}")
 }
 
@@ -621,9 +621,9 @@ fn a_ground_ray_goes_through_the_bones_of_a_ragdoll_to_the_floor_and_a_plain_ray
     let mut world = floor_world()
     let _id = made_leg(&mut world, 2.0) else return
     let down = Ray::new(vec3(0.0, 3.0, 0.0), vec3(0.0, -1.0, 0.0), 10.0)
-    let first = World::ray(&world, down) else @fail "a ray down the leg hits it"
+    let first = World::ray(&world, down) else panic("a ray down the leg hits it")
     assert(World::ragdoll_bone(&world, first.body) != none, "it hit a bone: {first.distance}")
-    let ground = World::ground_ray(&world, down) else @fail "no floor under the leg"
+    let ground = World::ground_ray(&world, down) else panic("no floor under the leg")
     assert(World::ragdoll_bone(&world, ground.body) == none, "the floor, not a bone")
     assert(jolt_near(ground.distance, 3.0), "the floor's top is 3 down: {ground.distance}")
     assert(jolt_near(ground.normal.y, 1.0), "facing up")
